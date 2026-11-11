@@ -1,0 +1,376 @@
+import 'package:flutter/material.dart';
+import 'package:podcast_search/podcast_search.dart';
+import 'package:just_audio/just_audio.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+
+void main() => runApp(const PodcastApp());
+
+class PodcastApp extends StatelessWidget {
+  const PodcastApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Podcast App',
+      theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+class SavedFeed {
+  const SavedFeed({required this.url, required this.title});
+
+  final String url;
+  final String title;
+
+  Map<String, dynamic> toJson() => {'url': url, 'title': title};
+
+  factory SavedFeed.fromJson(Map<String, dynamic> json) =>
+      SavedFeed(url: json['url'] as String, title: json['title'] as String);
+}
+
+class FeedStore {
+  static const _maxFeeds = 10;
+
+  static Future<File> _file() async {
+    final dir = await getTemporaryDirectory();
+    return File('${dir.path}/saved_feeds.json');
+  }
+
+  // A missing or unreadable file means an empty list, silently.
+  static Future<List<SavedFeed>> load() async {
+    try {
+      final file = await _file();
+      if (!await file.exists()) return [];
+      final data = jsonDecode(await file.readAsString()) as List<dynamic>;
+      return data
+          .map((e) => SavedFeed.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      debugPrint('Could not read saved feeds: $e');
+      return [];
+    }
+  }
+
+  // Newest first, no duplicates, oldest dropped past the limit.
+  static Future<List<SavedFeed>> add(SavedFeed feed) async {
+    final feeds = await load();
+    feeds.removeWhere((f) => f.url == feed.url);
+    feeds.insert(0, feed);
+    if (feeds.length > _maxFeeds) {
+      feeds.removeRange(_maxFeeds, feeds.length);
+    }
+    try {
+      final file = await _file();
+      await file.writeAsString(jsonEncode(feeds.map((f) => f.toJson()).toList()));
+    } catch (e) {
+      debugPrint('Could not write saved feeds: $e');
+    }
+    return feeds;
+  }
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _controller = TextEditingController();
+  String? _errorText;
+  bool _loading = false;
+  List<SavedFeed> _saved = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshSaved();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshSaved() async {
+    final feeds = await FeedStore.load();
+    if (!mounted) return;
+    setState(() => _saved = feeds);
+  }
+
+  bool _isValidAddress(String text) {
+    final uri = Uri.tryParse(text);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
+  void _openEpisodes(Podcast podcast) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => EpisodesScreen(podcast: podcast)),
+    );
+  }
+
+  Future<bool> _hasNetwork() async {
+    try {
+      final result = await InternetAddress.lookup('example.com')
+          .timeout(const Duration(seconds: 5));
+      return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _onAdd() async {
+    final text = _controller.text.trim();
+    if (!_isValidAddress(text)) {
+      setState(() => _errorText =
+          'Enter a feed address starting with http:// or https://');
+      return;
+    }
+
+    setState(() {
+      _errorText = null;
+      _loading = true;
+    });
+
+    try {
+      final podcast = await Feed.loadFeed(url: text);
+      final saved = await FeedStore.add(
+        SavedFeed(url: text, title: podcast.title ?? text),
+      );
+      if (!mounted) return;
+      _controller.clear();
+      setState(() {
+        _loading = false;
+        _saved = saved;
+      });
+      _openEpisodes(podcast);
+    } catch (e) {
+      debugPrint('Feed load failed: $e');
+      final online = await _hasNetwork();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorText = online ? 'Could not load that feed' : null;
+      });
+      if (!online) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('No internet connection')),
+          );
+      }
+    }
+  }
+
+  Future<void> _onOpenSaved(SavedFeed feed) async {
+    setState(() => _loading = true);
+    try {
+      final podcast = await Feed.loadFeed(url: feed.url);
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _openEpisodes(podcast);
+    } catch (e) {
+      debugPrint('Saved feed load failed: $e');
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not load that feed')),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Podcasts')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            TextField(
+              controller: _controller,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: 'Podcast feed address',
+                errorText: _errorText,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _loading ? null : _onAdd,
+              child: _loading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Add'),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: _saved.isEmpty
+                  ? const Center(child: Text('No saved podcasts yet'))
+                  : ListView.separated(
+                      itemCount: _saved.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final feed = _saved[index];
+                        return ListTile(
+                          title: Text(feed.title),
+                          subtitle: Text(
+                            feed.url,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: _loading ? null : () => _onOpenSaved(feed),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class EpisodesScreen extends StatefulWidget {
+  const EpisodesScreen({super.key, required this.podcast});
+
+  final Podcast podcast;
+
+  @override
+  State<EpisodesScreen> createState() => _EpisodesScreenState();
+}
+
+class _EpisodesScreenState extends State<EpisodesScreen> {
+  final _player = AudioPlayer();
+  String? _currentTitle;
+  String? _currentUrl;
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _play(Episode episode) async {
+    final url = episode.contentUrl;
+    if (url == null || url.isEmpty) {
+      _showMessage('This episode has no audio');
+      return;
+    }
+    setState(() {
+      _currentTitle = episode.title ?? 'Untitled episode';
+      _currentUrl = url;
+    });
+    try {
+      await _player.setUrl(url);
+      _player.play();
+    } catch (e) {
+      debugPrint('Playback failed: $e');
+      if (!mounted) return;
+      _showMessage('Could not play that episode');
+    }
+  }
+
+  Widget _playPauseButton() {
+    return StreamBuilder<PlayerState>(
+      stream: _player.playerStateStream,
+      builder: (context, snapshot) {
+        final state = snapshot.data;
+        final processing = state?.processingState;
+        final playing = state?.playing ?? false;
+
+        if (processing == ProcessingState.loading ||
+            processing == ProcessingState.buffering) {
+          return const Padding(
+            padding: EdgeInsets.all(12),
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        }
+        if (processing == ProcessingState.completed) {
+          return IconButton(
+            icon: const Icon(Icons.replay),
+            onPressed: () async {
+              await _player.seek(Duration.zero);
+              _player.play();
+            },
+          );
+        }
+        return IconButton(
+          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+          onPressed: playing ? _player.pause : _player.play,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final episodes = widget.podcast.episodes;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.podcast.title ?? 'Episodes')),
+      body: episodes.isEmpty
+          ? const Center(child: Text('No episodes found'))
+          : ListView.separated(
+              itemCount: episodes.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final episode = episodes[index];
+                return ListTile(
+                  title: Text(episode.title ?? 'Untitled episode'),
+                  selected: episode.contentUrl == _currentUrl,
+                  onTap: () => _play(episode),
+                );
+              },
+            ),
+      bottomNavigationBar: _currentTitle == null
+          ? null
+          : Material(
+              elevation: 8,
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              child: SafeArea(
+                child: SizedBox(
+                  height: 64,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          _currentTitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      _playPauseButton(),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
