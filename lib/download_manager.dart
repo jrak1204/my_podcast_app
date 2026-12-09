@@ -104,6 +104,34 @@ class DownloadManager extends ChangeNotifier {
     return queued;
   }
 
+  /// A show built only from its downloaded episodes, for when its feed
+  /// can't load (offline). Null if the show has no downloads.
+  Future<Podcast?> offlinePodcast(String feedUrl, String showTitle) async {
+    final downloaded = (await DownloadsStore.forFeed(feedUrl))
+        .where((r) => r.status == DownloadStatus.downloaded)
+        .toList();
+    if (downloaded.isEmpty) return null;
+    final prefix = '$feedUrl|';
+    return Podcast(
+      url: feedUrl,
+      title: showTitle,
+      episodes: [
+        for (final r in downloaded)
+          Episode(
+            // Recover the guid from the episode ID, so the ID works out the
+            // same and the rows find their downloads.
+            guid: r.episodeId.startsWith(prefix)
+                ? r.episodeId.substring(prefix.length)
+                : '',
+            title: r.episodeTitle,
+            description: '',
+            length: 0,
+            contentUrl: r.audioUrl,
+          ),
+      ],
+    );
+  }
+
   /// Full path of the saved file if this episode is downloaded and the file
   /// is really there, otherwise null (meaning: stream it instead).
   Future<String?> localFileFor(String episodeId) async {

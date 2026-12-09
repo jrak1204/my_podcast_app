@@ -46,9 +46,27 @@ class SavedFeed {
 class FeedStore {
   static const _maxFeeds = 10;
 
+  static const _fileName = 'saved_feeds.json';
+
+  // Lives in the documents folder (permanent). Before 0.1 it lived in the
+  // temporary folder, which Android may clear; an old list there is moved
+  // over the first time.
   static Future<File> _file() async {
-    final dir = await getTemporaryDirectory();
-    return File('${dir.path}/saved_feeds.json');
+    final docs = await getApplicationDocumentsDirectory();
+    final file = File('${docs.path}/$_fileName');
+    if (!await file.exists()) {
+      try {
+        final old =
+            File('${(await getTemporaryDirectory()).path}/$_fileName');
+        if (await old.exists()) {
+          await old.copy(file.path);
+          await old.delete();
+        }
+      } catch (e) {
+        debugPrint('Could not move old saved feeds: $e');
+      }
+    }
+    return file;
   }
 
   // A missing or unreadable file means an empty list, silently.
@@ -192,8 +210,22 @@ class _HomeScreenState extends State<HomeScreen> {
       _openEpisodes(podcast, feed.url);
     } catch (e) {
       debugPrint('Saved feed load failed: $e');
+      // Offline fallback: show this show's downloaded episodes instead.
+      final offline = await DownloadManager.instance
+          .offlinePodcast(feed.url, feed.title);
       if (!mounted) return;
       setState(() => _loading = false);
+      if (offline != null) {
+        _openEpisodes(offline, feed.url);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text("Couldn't load the feed. Showing downloads."),
+            ),
+          );
+        return;
+      }
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
