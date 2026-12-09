@@ -5,7 +5,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
-void main() => runApp(const PodcastApp());
+import 'download_manager.dart';
+import 'downloads_store.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await DownloadManager.instance.init();
+  } catch (e) {
+    debugPrint('Downloads could not start: $e');
+  }
+  runApp(const PodcastApp());
+}
 
 class PodcastApp extends StatelessWidget {
   const PodcastApp({super.key});
@@ -111,9 +122,11 @@ class _HomeScreenState extends State<HomeScreen> {
         uri.host.isNotEmpty;
   }
 
-  void _openEpisodes(Podcast podcast) {
+  void _openEpisodes(Podcast podcast, String feedUrl) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => EpisodesScreen(podcast: podcast)),
+      MaterialPageRoute(
+        builder: (_) => EpisodesScreen(podcast: podcast, feedUrl: feedUrl),
+      ),
     );
   }
 
@@ -151,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _loading = false;
         _saved = saved;
       });
-      _openEpisodes(podcast);
+      _openEpisodes(podcast, text);
     } catch (e) {
       debugPrint('Feed load failed: $e');
       final online = await _hasNetwork();
@@ -176,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final podcast = await Feed.loadFeed(url: feed.url);
       if (!mounted) return;
       setState(() => _loading = false);
-      _openEpisodes(podcast);
+      _openEpisodes(podcast, feed.url);
     } catch (e) {
       debugPrint('Saved feed load failed: $e');
       if (!mounted) return;
@@ -246,9 +259,14 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class EpisodesScreen extends StatefulWidget {
-  const EpisodesScreen({super.key, required this.podcast});
+  const EpisodesScreen({
+    super.key,
+    required this.podcast,
+    required this.feedUrl,
+  });
 
   final Podcast podcast;
+  final String feedUrl;
 
   @override
   State<EpisodesScreen> createState() => _EpisodesScreenState();
@@ -288,6 +306,67 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       debugPrint('Playback failed: $e');
       if (!mounted) return;
       _showMessage('Could not play that episode');
+    }
+  }
+
+  Future<void> _startDownload(Episode episode) async {
+    final ok = await DownloadManager.instance.start(
+      feedUrl: widget.feedUrl,
+      showTitle: widget.podcast.title ?? widget.feedUrl,
+      episode: episode,
+    );
+    if (!ok && mounted) _showMessage('Could not start that download');
+  }
+
+  /// The button at the right of an episode row, showing its download state.
+  Widget _downloadButton(Episode episode) {
+    if (episode.contentUrl == null || episode.contentUrl!.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final manager = DownloadManager.instance;
+    final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
+    final record = manager.recordFor(id);
+
+    switch (record?.status) {
+      case null:
+        return IconButton(
+          tooltip: 'Download',
+          icon: const Icon(Icons.download_outlined),
+          onPressed: () => _startDownload(episode),
+        );
+      case DownloadStatus.downloading:
+        final progress = manager.progressFor(id);
+        return IconButton(
+          tooltip: 'Cancel download',
+          onPressed: () => manager.cancel(id),
+          icon: SizedBox(
+            width: 24,
+            height: 24,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CircularProgressIndicator(
+                  // No progress yet means "starting": an endless spinner.
+                  value: (progress == null || progress == 0) ? null : progress,
+                  strokeWidth: 2.5,
+                ),
+                const Icon(Icons.stop, size: 12),
+              ],
+            ),
+          ),
+        );
+      case DownloadStatus.downloaded:
+        // Slice 4 makes this tappable, to delete the download.
+        return const Padding(
+          padding: EdgeInsets.all(12),
+          child: Icon(Icons.check_circle, color: Colors.green),
+        );
+      case DownloadStatus.failed:
+        return IconButton(
+          tooltip: 'Retry download',
+          icon: const Icon(Icons.refresh),
+          onPressed: () => _startDownload(episode),
+        );
     }
   }
 
@@ -334,17 +413,22 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       appBar: AppBar(title: Text(widget.podcast.title ?? 'Episodes')),
       body: episodes.isEmpty
           ? const Center(child: Text('No episodes found'))
-          : ListView.separated(
-              itemCount: episodes.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final episode = episodes[index];
-                return ListTile(
-                  title: Text(episode.title ?? 'Untitled episode'),
-                  selected: episode.contentUrl == _currentUrl,
-                  onTap: () => _play(episode),
-                );
-              },
+          // Rebuilds the list whenever a download starts, moves or finishes.
+          : ListenableBuilder(
+              listenable: DownloadManager.instance,
+              builder: (context, _) => ListView.separated(
+                itemCount: episodes.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final episode = episodes[index];
+                  return ListTile(
+                    title: Text(episode.title ?? 'Untitled episode'),
+                    selected: episode.contentUrl == _currentUrl,
+                    trailing: _downloadButton(episode),
+                    onTap: () => _play(episode),
+                  );
+                },
+              ),
             ),
       bottomNavigationBar: _currentTitle == null
           ? null

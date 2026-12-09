@@ -1,0 +1,183 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:background_downloader/background_downloader.dart';
+import 'package:flutter/foundation.dart';
+import 'package:podcast_search/podcast_search.dart';
+
+import 'downloads_store.dart';
+
+/// Starts, tracks and cancels episode downloads, and keeps the downloads
+/// database in step with what the downloader reports.
+///
+/// One shared instance (`DownloadManager.instance`), like a Laravel service
+/// bound as a singleton. Screens listen to it and rebuild when it changes.
+class DownloadManager extends ChangeNotifier {
+  DownloadManager._();
+  static final instance = DownloadManager._();
+
+  static const _folder = 'episodes';
+
+  /// Downloads database rows, keyed by episode ID.
+  final Map<String, DownloadRecord> _records = {};
+
+  /// Live progress (0.0 to 1.0) of running downloads, keyed by episode ID.
+  final Map<String, double> _progress = {};
+
+  StreamSubscription<TaskUpdate>? _updates;
+
+  /// Call once in main(), before runApp.
+  Future<void> init() async {
+    // The listener must be registered before start(), so updates that
+    // happened while the app was closed are not missed.
+    _updates ??= FileDownloader().updates.listen(_onUpdate);
+    // doRescheduleKilledTasks: false, because the spec says never retry
+    // automatically; an interrupted download is handled as failed instead.
+    await FileDownloader()
+        .start(autoCleanDatabase: true, doRescheduleKilledTasks: false);
+    for (final r in await DownloadsStore.all()) {
+      _records[r.episodeId] = r;
+    }
+    notifyListeners();
+  }
+
+  DownloadRecord? recordFor(String episodeId) => _records[episodeId];
+
+  /// Progress of a running download, or null if it has not reported any yet.
+  double? progressFor(String episodeId) => _progress[episodeId];
+
+  static String episodeIdFor(String feedUrl, Episode episode) {
+    return DownloadRecord.idFor(
+      feedUrl: feedUrl,
+      guid: episode.guid,
+      audioUrl: episode.contentUrl ?? '',
+    );
+  }
+
+  /// Start downloading an episode. Returns false if it could not be queued.
+  Future<bool> start({
+    required String feedUrl,
+    required String showTitle,
+    required Episode episode,
+  }) async {
+    final audioUrl = episode.contentUrl;
+    if (audioUrl == null || audioUrl.isEmpty) return false;
+
+    final episodeId = episodeIdFor(feedUrl, episode);
+    final taskId = _taskIdFor(episodeId);
+    final fileName = '$taskId${_extensionFor(audioUrl)}';
+
+    final record = DownloadRecord(
+      episodeId: episodeId,
+      feedUrl: feedUrl,
+      showTitle: showTitle,
+      episodeTitle: episode.title,
+      audioUrl: audioUrl,
+      fileName: fileName,
+      status: DownloadStatus.downloading,
+    );
+    await DownloadsStore.save(record);
+    _records[episodeId] = record;
+    _progress[episodeId] = 0;
+    notifyListeners();
+
+    final task = DownloadTask(
+      taskId: taskId,
+      url: audioUrl,
+      filename: fileName,
+      directory: _folder,
+      baseDirectory: BaseDirectory.applicationDocuments,
+      updates: Updates.statusAndProgress,
+      // Lets Android continue past its ~9 minute limit for background work
+      // (when the server supports resuming).
+      allowPause: true,
+      metaData: episodeId,
+    );
+    final queued = await FileDownloader().enqueue(task);
+    if (!queued) {
+      await DownloadsStore.setStatus(episodeId, DownloadStatus.failed);
+      _records[episodeId] = record.copyWith(status: DownloadStatus.failed);
+      _progress.remove(episodeId);
+      notifyListeners();
+    }
+    return queued;
+  }
+
+  /// Cancel a running download. The status update that follows removes the
+  /// record and any partial file.
+  Future<void> cancel(String episodeId) async {
+    await FileDownloader().cancelTaskWithId(_taskIdFor(episodeId));
+  }
+
+  Future<void> _onUpdate(TaskUpdate update) async {
+    final episodeId = update.task.metaData;
+    if (episodeId.isEmpty) return;
+
+    switch (update) {
+      case TaskProgressUpdate(:final progress):
+        // Negative values are codes (failed, canceled...), not progress.
+        if (progress >= 0 && progress <= 1) {
+          _progress[episodeId] = progress;
+          notifyListeners();
+        }
+      case TaskStatusUpdate(:final status):
+        await _onStatus(episodeId, update.task, status);
+    }
+  }
+
+  Future<void> _onStatus(String episodeId, Task task, TaskStatus status) async {
+    switch (status) {
+      case TaskStatus.complete:
+        await DownloadsStore.setStatus(episodeId, DownloadStatus.downloaded);
+        _progress.remove(episodeId);
+      case TaskStatus.failed:
+      case TaskStatus.notFound:
+        // Slice 6 adds the message, retry button and partial-file cleanup.
+        await DownloadsStore.setStatus(episodeId, DownloadStatus.failed);
+        _progress.remove(episodeId);
+      case TaskStatus.canceled:
+        await DownloadsStore.delete(episodeId);
+        await _deleteFile(task);
+        _progress.remove(episodeId);
+      case TaskStatus.enqueued:
+      case TaskStatus.running:
+      case TaskStatus.waitingToRetry:
+      case TaskStatus.paused:
+        return;
+    }
+    final fresh = await DownloadsStore.find(episodeId);
+    if (fresh == null) {
+      _records.remove(episodeId);
+    } else {
+      _records[episodeId] = fresh;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _deleteFile(Task task) async {
+    try {
+      final file = File(await task.filePath());
+      if (await file.exists()) await file.delete();
+    } catch (e) {
+      debugPrint('Could not delete partial file: $e');
+    }
+  }
+
+  /// A short, file-name-safe ID that is always the same for the same episode
+  /// (FNV-1a hash of the episode ID, written in hex).
+  static String _taskIdFor(String episodeId) {
+    var hash = 0xcbf29ce484222325;
+    for (final unit in episodeId.codeUnits) {
+      hash ^= unit;
+      hash *= 0x100000001b3; // wraps at 64 bits, which FNV expects
+    }
+    return 'ep_${hash.toUnsigned(64).toRadixString(16)}';
+  }
+
+  /// The audio address's file extension (".mp3", ".m4a"...), or ".mp3".
+  static String _extensionFor(String audioUrl) {
+    final path = Uri.tryParse(audioUrl)?.path ?? '';
+    final match = RegExp(r'\.([A-Za-z0-9]{2,4})$').firstMatch(path);
+    return match == null ? '.mp3' : '.${match.group(1)!.toLowerCase()}';
+  }
+}
