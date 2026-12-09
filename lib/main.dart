@@ -300,7 +300,14 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       _currentUrl = url;
     });
     try {
-      await _player.setUrl(url);
+      // Play the saved file if there is one, otherwise stream as in v0.
+      final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
+      final localPath = await DownloadManager.instance.localFileFor(id);
+      if (localPath != null) {
+        await _player.setFilePath(localPath);
+      } else {
+        await _player.setUrl(url);
+      }
       _player.play();
     } catch (e) {
       debugPrint('Playback failed: $e');
@@ -316,6 +323,38 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       episode: episode,
     );
     if (!ok && mounted) _showMessage('Could not start that download');
+  }
+
+  Future<void> _confirmDelete(Episode episode, String episodeId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this download?'),
+        content: Text(episode.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    // Deleting the episode that is playing stops playback.
+    if (episode.contentUrl == _currentUrl) {
+      await _player.stop();
+      if (!mounted) return;
+      setState(() {
+        _currentTitle = null;
+        _currentUrl = null;
+      });
+    }
+    await DownloadManager.instance.delete(episodeId);
   }
 
   /// The button at the right of an episode row, showing its download state.
@@ -356,10 +395,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
           ),
         );
       case DownloadStatus.downloaded:
-        // Slice 4 makes this tappable, to delete the download.
-        return const Padding(
-          padding: EdgeInsets.all(12),
-          child: Icon(Icons.check_circle, color: Colors.green),
+        return IconButton(
+          tooltip: 'Delete download',
+          icon: const Icon(Icons.check_circle, color: Colors.green),
+          onPressed: () => _confirmDelete(episode, id),
         );
       case DownloadStatus.failed:
         return IconButton(

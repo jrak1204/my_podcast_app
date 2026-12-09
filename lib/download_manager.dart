@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:podcast_search/podcast_search.dart';
 
 import 'downloads_store.dart';
@@ -101,6 +102,39 @@ class DownloadManager extends ChangeNotifier {
       notifyListeners();
     }
     return queued;
+  }
+
+  /// Full path of the saved file if this episode is downloaded and the file
+  /// is really there, otherwise null (meaning: stream it instead).
+  Future<String?> localFileFor(String episodeId) async {
+    final record = _records[episodeId];
+    if (record == null || record.status != DownloadStatus.downloaded) {
+      return null;
+    }
+    final file = await _fileFor(record);
+    return await file.exists() ? file.path : null;
+  }
+
+  /// Remove a downloaded episode: its file and its database record.
+  Future<void> delete(String episodeId) async {
+    final record = _records[episodeId];
+    if (record != null) {
+      try {
+        final file = await _fileFor(record);
+        if (await file.exists()) await file.delete();
+      } catch (e) {
+        debugPrint('Could not delete downloaded file: $e');
+      }
+    }
+    await DownloadsStore.delete(episodeId);
+    _records.remove(episodeId);
+    _progress.remove(episodeId);
+    notifyListeners();
+  }
+
+  static Future<File> _fileFor(DownloadRecord record) async {
+    final docs = await getApplicationDocumentsDirectory();
+    return File('${docs.path}/$_folder/${record.fileName}');
   }
 
   /// Cancel a running download. The status update that follows removes the

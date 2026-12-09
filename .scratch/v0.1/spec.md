@@ -41,8 +41,10 @@ Downloads continue when the app is in the background or closed.
 - A download interrupted because Android stopped the app shows as failed the next time the app opens, with the retry button.
 - Deleting the episode that is currently playing stops playback.
 
-## Known limitation
-The Home list of saved shows still lives in the temporary folder, which Android can clear. If it does, the show disappears from Home and its downloads are unreachable until the feed is added again. A Downloads screen in a later version would fix this.
+## Saved shows move to permanent storage (changed 2026-12-09)
+The Home list of saved shows (`saved_feeds.json`) moves from the temporary folder to the documents folder, so Android clearing its cache no longer drops shows from Home and strands their downloads. An existing list in the temporary folder is copied over once. Built in slice 5 with the offline fallback.
+
+~~Known limitation: the Home list stays in the temporary folder.~~ Replaced by the change above.
 
 ## Risks to check during the build
 - background_downloader needs Kotlin 2.1.0 or newer in the Android build.
