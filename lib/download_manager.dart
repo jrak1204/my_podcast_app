@@ -27,6 +27,10 @@ class DownloadManager extends ChangeNotifier {
 
   StreamSubscription<TaskUpdate>? _updates;
 
+  /// Called with a short message when a download fails, so the app can show
+  /// it at the bottom of whatever screen is open. Set in main().
+  void Function(String message)? onFailure;
+
   /// Call once in main(), before runApp.
   Future<void> init() async {
     // The listener must be registered before start(), so updates that
@@ -39,7 +43,31 @@ class DownloadManager extends ChangeNotifier {
     for (final r in await DownloadsStore.all()) {
       _records[r.episodeId] = r;
     }
+    await _settleInterruptedDownloads();
     notifyListeners();
+  }
+
+  /// Rows still marked "downloading" whose download is no longer running
+  /// were interrupted (for example Android stopped the app). If the file
+  /// made it, mark it downloaded; otherwise mark it failed and remove the
+  /// partial file. Spec: an interrupted download shows as failed on next open.
+  Future<void> _settleInterruptedDownloads() async {
+    final stale = _records.values
+        .where((r) => r.status == DownloadStatus.downloading)
+        .toList();
+    if (stale.isEmpty) return;
+    final running = {
+      for (final t in await FileDownloader().allTasks()) t.taskId,
+    };
+    for (final r in stale) {
+      if (running.contains(_taskIdFor(r.episodeId))) continue;
+      final file = await _fileFor(r);
+      final finished = await file.exists();
+      final status =
+          finished ? DownloadStatus.downloaded : DownloadStatus.failed;
+      await DownloadsStore.setStatus(r.episodeId, status);
+      _records[r.episodeId] = (await DownloadsStore.find(r.episodeId))!;
+    }
   }
 
   DownloadRecord? recordFor(String episodeId) => _records[episodeId];
@@ -188,15 +216,21 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<void> _onStatus(String episodeId, Task task, TaskStatus status) async {
+    debugPrint('Download ${task.taskId}: $status');
     switch (status) {
       case TaskStatus.complete:
         await DownloadsStore.setStatus(episodeId, DownloadStatus.downloaded);
         _progress.remove(episodeId);
       case TaskStatus.failed:
       case TaskStatus.notFound:
-        // Slice 6 adds the message, retry button and partial-file cleanup.
+        // The row shows the retry icon. Nothing retries automatically.
         await DownloadsStore.setStatus(episodeId, DownloadStatus.failed);
+        await _deleteFile(task);
         _progress.remove(episodeId);
+        final title = _records[episodeId]?.episodeTitle ?? 'Episode';
+        onFailure?.call(status == TaskStatus.notFound
+            ? "Couldn't download $title: the server says it doesn't exist."
+            : "Couldn't download $title. Tap retry to try again.");
       case TaskStatus.canceled:
         await DownloadsStore.delete(episodeId);
         await _deleteFile(task);

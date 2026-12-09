@@ -8,8 +8,17 @@ import 'package:path_provider/path_provider.dart';
 import 'download_manager.dart';
 import 'downloads_store.dart';
 
+/// Lets code outside a screen (like the download manager) show a bottom
+/// message on whichever screen is open.
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  DownloadManager.instance.onFailure = (message) {
+    messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  };
   try {
     await DownloadManager.instance.init();
   } catch (e) {
@@ -25,6 +34,7 @@ class PodcastApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Podcast App',
+      scaffoldMessengerKey: messengerKey,
       theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),
       home: const HomeScreen(),
     );
