@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +15,14 @@ final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Background playback: keeps audio going when the app is in the
+  // background and shows controls in the notification and lock screen.
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'com.example.podcast_app.playback',
+    androidNotificationChannelName: 'Playback',
+    rewindInterval: const Duration(seconds: 15),
+    fastForwardInterval: const Duration(seconds: 30),
+  );
   DownloadManager.instance.onFailure = (message) {
     messengerKey.currentState
       ?..hideCurrentSnackBar()
@@ -331,6 +340,14 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// The show's artwork address, if the feed has a usable one.
+  Uri? _artUri() {
+    final image = widget.podcast.image;
+    if (image == null || image.isEmpty) return null;
+    final uri = Uri.tryParse(image);
+    return (uri != null && uri.hasScheme) ? uri : null;
+  }
+
   Future<void> _play(Episode episode) async {
     final url = episode.contentUrl;
     if (url == null || url.isEmpty) {
@@ -345,10 +362,17 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       // Play the saved file if there is one, otherwise stream as in v0.
       final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
       final localPath = await DownloadManager.instance.localFileFor(id);
+      // What the notification and lock screen show for this episode.
+      final mediaItem = MediaItem(
+        id: id,
+        title: episode.title,
+        album: widget.podcast.title,
+        artUri: _artUri(),
+      );
       if (localPath != null) {
-        await _player.setFilePath(localPath);
+        await _player.setFilePath(localPath, tag: mediaItem);
       } else {
-        await _player.setUrl(url);
+        await _player.setUrl(url, tag: mediaItem);
       }
       _player.play();
     } catch (e) {

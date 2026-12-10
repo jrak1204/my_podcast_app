@@ -1,5 +1,7 @@
 package com.example.podcast_app
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 
-class MainActivity : FlutterActivity()
+// AudioServiceActivity is a FlutterActivity that also connects to the
+// background audio service (needed by just_audio_background).
+class MainActivity : AudioServiceActivity()
