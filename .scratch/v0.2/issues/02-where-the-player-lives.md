@@ -1,7 +1,7 @@
 # Where the player lives
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -15,3 +15,7 @@ Today the player is created by the Episodes screen and stops when you leave it. 
 ## Notes
 
 - Web analogy: moving state from a page component up to a global store / singleton service.
+
+## Answer
+
+Option 1: one app-wide player; mini bar on Home and Episodes. (Accepted by John, 2026-12-10.)

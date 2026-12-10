@@ -1,7 +1,7 @@
 # Background playback package
 
 Type: research
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Which package keeps audio playing in the background and puts controls on the loc
 
 - Android 13+ asks the user for notification permission; the media notification needs it to show.
 - Risk to check in the first build slice: version compatibility with our `just_audio` 0.10.x, and the manifest changes.
+
+## Answer
+
+Option 1: `just_audio_background`. (Accepted by John, 2026-12-10.)

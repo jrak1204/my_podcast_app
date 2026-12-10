@@ -1,7 +1,7 @@
 # Resume and finished rules
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -19,3 +19,7 @@ When is the position saved, when does an episode count as finished, and what doe
 ## Notes
 
 - Saving every 10 seconds means a crash loses at most 10 seconds.
+
+## Answer
+
+Option 1: save every 10 s and on pause/skip/stop/switch; tap resumes; last 30 s or end counts as finished and restarts from 0; rows show "N min left" or "Played". (Accepted by John, 2026-12-10.)

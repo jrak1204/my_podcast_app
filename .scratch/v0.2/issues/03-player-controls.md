@@ -1,7 +1,7 @@
 # Player controls
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Remembering position is only useful if you can also move around in an episode. W
 ## Notes
 
 - 15 back / 30 forward is the common podcast-app default. Lock screen gets the same skip buttons if the package allows it.
+
+## Answer
+
+Option 1: tap the mini bar for a full player screen with seek bar, elapsed/remaining time, back 15 s, play/pause, forward 30 s; mini bar gets a thin progress line. (Accepted by John, 2026-12-10.)

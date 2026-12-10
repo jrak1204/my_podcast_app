@@ -1,7 +1,7 @@
 # Storing playback positions
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -15,3 +15,7 @@ Where are playback positions saved?
 ## Notes
 
 - Positions for episodes that are not downloaded are kept too (streaming episodes resume as well).
+
+## Answer
+
+Option 1: a `positions` table in the existing SQLite database, added with a database version bump. (Accepted by John, 2026-12-10.)

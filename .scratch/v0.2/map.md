@@ -13,17 +13,17 @@ A spec for version 0.2 of the podcast app: playback keeps going when you leave t
 
 ## Decisions so far
 
-_None yet._
+- [Background playback package](issues/01-background-playback-package.md): just_audio_background.
+- [Where the player lives](issues/02-where-the-player-lives.md): one app-wide player; mini bar on Home and Episodes.
+- [Player controls](issues/03-player-controls.md): full player screen with seek bar, back 15, forward 30.
+- [Storing playback positions](issues/04-storing-positions.md): positions table in the SQLite database (version 2).
+- [Resume and finished rules](issues/05-resume-and-finished-rules.md): save every 10 s; resume on tap; last 30 s = finished; rows show time left or Played.
+- [Lock screen and notification](issues/06-lock-screen-and-notification.md): title, show, artwork; back 15, play/pause, forward 30.
+- [Write the 0.2 spec](issues/07-write-the-v0.2-spec.md): written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [Background playback package](issues/01-background-playback-package.md)
-- [Where the player lives](issues/02-where-the-player-lives.md)
-- [Player controls](issues/03-player-controls.md)
-- [Storing playback positions](issues/04-storing-positions.md)
-- [Resume and finished rules](issues/05-resume-and-finished-rules.md)
-- [Lock screen and notification](issues/06-lock-screen-and-notification.md)
-- [Write the 0.2 spec](issues/07-write-the-v0.2-spec.md) (blocked by all of the above)
+_Nothing left: the way is clear._
 
 ## Out of scope
 
