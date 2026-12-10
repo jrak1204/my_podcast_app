@@ -8,13 +8,17 @@ import 'playback_settings.dart';
 /// Android what is playing and which buttons to show.
 /// (Think of it as a small adapter class between our player and the OS.)
 class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
-  PodcastAudioHandler(this._player) {
+  PodcastAudioHandler(this._player, {this.beforeStop}) {
     // Every change in the player is passed on to Android.
     _player.playbackEventStream.listen((_) => _broadcast());
     _player.playingStream.listen((_) => _broadcast());
   }
 
   final AudioPlayer _player;
+
+  /// Runs just before stopping, while the position is still known (used to
+  /// save where you stopped).
+  final Future<void> Function()? beforeStop;
 
   /// Tells Android what to show for the episode being loaded.
   void setNowPlaying(MediaItem item) => mediaItem.add(item);
@@ -36,6 +40,7 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    await beforeStop?.call();
     await _player.stop();
     mediaItem.add(null);
     await super.stop();

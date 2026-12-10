@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
@@ -6,6 +8,7 @@ import 'package:podcast_search/podcast_search.dart';
 import 'audio_handler.dart';
 import 'download_manager.dart';
 import 'playback_settings.dart';
+import 'positions_store.dart';
 
 /// What is loaded in the player right now.
 class NowPlaying {
@@ -23,30 +26,41 @@ class NowPlaying {
 /// The one app-wide audio player. Screens show it and control it, but no
 /// longer create or dispose it, so playback continues across screens.
 /// (Like moving state out of a page component into a shared service.)
+///
+/// It also remembers where you stopped in each episode: saved every
+/// 10 seconds while playing, and on pause, seek, skip, stop and switching.
 class PlayerService extends ChangeNotifier {
   PlayerService._() {
-    // The notification's Stop (or swiping it away while paused) leaves the
-    // player idle: clear the mini bar then too.
-    player.playerStateStream.listen((state) {
-      if (state.processingState == ProcessingState.idle &&
-          !_loading &&
-          _current != null) {
-        _current = null;
-        notifyListeners();
-      }
+    player.playerStateStream.listen(_onPlayerState);
+    // Seeks from anywhere: the seek bar, skip buttons, notification.
+    player.positionDiscontinuityStream.listen((d) {
+      if (d.reason == PositionDiscontinuityReason.seek) _savePosition();
     });
   }
 
   static final PlayerService instance = PlayerService._();
+
+  static const _saveEvery = Duration(seconds: 10);
 
   final AudioPlayer player = AudioPlayer();
 
   /// Links the player to the notification and lock screen. Started in main().
   late final PodcastAudioHandler handler;
 
+  NowPlaying? _current;
+  bool _loading = false;
+  Timer? _saveTimer;
+  ProcessingState? _lastProcessing;
+  final Map<String, PositionRecord> _positions = {};
+
+  NowPlaying? get current => _current;
+
+  /// The saved position for an episode, if it has been started.
+  PositionRecord? positionFor(String episodeId) => _positions[episodeId];
+
   Future<void> init() async {
     handler = await AudioService.init(
-      builder: () => PodcastAudioHandler(player),
+      builder: () => PodcastAudioHandler(player, beforeStop: _savePosition),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.example.podcast_app.playback',
         androidNotificationChannelName: 'Playback',
@@ -54,14 +68,65 @@ class PlayerService extends ChangeNotifier {
         androidStopForegroundOnPause: true,
       ),
     );
+    try {
+      for (final p in await PositionsStore.all()) {
+        _positions[p.episodeId] = p;
+      }
+    } catch (e) {
+      debugPrint('Could not read saved positions: $e');
+    }
   }
 
-  NowPlaying? _current;
-  bool _loading = false;
+  void _onPlayerState(PlayerState state) {
+    // Save every 10 s while playing; save once more on pause.
+    if (state.playing && state.processingState != ProcessingState.completed) {
+      _saveTimer ??= Timer.periodic(_saveEvery, (_) => _savePosition());
+    } else if (_saveTimer != null) {
+      _saveTimer!.cancel();
+      _saveTimer = null;
+      if (state.processingState != ProcessingState.completed) {
+        _savePosition();
+      }
+    }
 
-  NowPlaying? get current => _current;
+    // Played to the end: finished (saved once, not on every later event).
+    if (state.processingState == ProcessingState.completed &&
+        _lastProcessing != ProcessingState.completed) {
+      _savePosition(completed: true);
+    }
+    _lastProcessing = state.processingState;
 
-  /// Plays [episode]: the saved file if downloaded, otherwise streamed.
+    // The notification's Stop (or swiping it away while paused) leaves the
+    // player idle: clear the mini bar then too.
+    if (state.processingState == ProcessingState.idle &&
+        !_loading &&
+        _current != null) {
+      _current = null;
+      notifyListeners();
+    }
+  }
+
+  /// Saves where the loaded episode is now.
+  Future<void> _savePosition({bool completed = false}) async {
+    final current = _current;
+    if (current == null || _loading) return;
+    final length = player.duration;
+    final position = completed && length != null ? length : player.position;
+    try {
+      _positions[current.episodeId] = await PositionsStore.save(
+        episodeId: current.episodeId,
+        position: position,
+        length: length,
+        completed: completed,
+      );
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Could not save position: $e');
+    }
+  }
+
+  /// Plays [episode] from where you stopped (or from the start if new or
+  /// finished): the saved file if downloaded, otherwise streamed.
   /// Throws if the episode cannot be played.
   Future<void> play({
     required String feedUrl,
@@ -72,6 +137,9 @@ class PlayerService extends ChangeNotifier {
     if (url == null || url.isEmpty) {
       throw StateError('This episode has no audio');
     }
+    // Remember where the previous episode was before replacing it.
+    await _savePosition();
+
     final id = DownloadManager.episodeIdFor(feedUrl, episode);
     final showTitle = podcast.title ?? feedUrl;
     _current = NowPlaying(
@@ -103,6 +171,10 @@ class PlayerService extends ChangeNotifier {
       if (length != null) {
         mediaItem = mediaItem.copyWith(duration: length);
         handler.setNowPlaying(mediaItem);
+      }
+      final saved = await PositionsStore.find(id);
+      if (saved != null && saved.resumeAt > Duration.zero) {
+        await player.seek(saved.resumeAt);
       }
     } catch (e) {
       _current = null;

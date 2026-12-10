@@ -1,0 +1,67 @@
+import 'package:sqflite/sqflite.dart';
+
+/// The app's one SQLite database (file name kept from 0.1: downloads.db).
+///
+/// Each version adds tables in a numbered step, like Laravel migrations:
+/// a new install runs every step, an existing install only the new ones,
+/// so data from earlier versions is kept.
+///   1 (0.1): downloads
+///   2 (0.2): positions
+class AppDatabase {
+  AppDatabase._();
+
+  static const version = 2;
+  static Database? _db;
+
+  static Future<Database> open() async {
+    final existing = _db;
+    if (existing != null) return existing;
+    final db = await openDatabase(
+      '${await getDatabasesPath()}/downloads.db',
+      version: version,
+      onCreate: (db, version) async {
+        await _migrate(db, from: 0, to: version);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        await _migrate(db, from: oldVersion, to: newVersion);
+      },
+    );
+    _db = db;
+    return db;
+  }
+
+  static Future<void> _migrate(
+    Database db, {
+    required int from,
+    required int to,
+  }) async {
+    if (from < 1 && to >= 1) {
+      await db.execute('''
+        CREATE TABLE downloads (
+          episode_id    TEXT PRIMARY KEY,
+          feed_url      TEXT NOT NULL,
+          show_title    TEXT NOT NULL,
+          episode_title TEXT NOT NULL,
+          audio_url     TEXT NOT NULL,
+          file_name     TEXT NOT NULL,
+          status        TEXT NOT NULL,
+          downloaded_at INTEGER
+        )
+      ''');
+      await db.execute(
+        'CREATE INDEX idx_downloads_feed ON downloads (feed_url)',
+      );
+    }
+    if (from < 2 && to >= 2) {
+      await db.execute('''
+        CREATE TABLE positions (
+          episode_id  TEXT PRIMARY KEY,
+          position_ms INTEGER NOT NULL,
+          length_ms   INTEGER,
+          finished    INTEGER NOT NULL DEFAULT 0,
+          updated_at  INTEGER NOT NULL
+        )
+      ''');
+    }
+  }
+}

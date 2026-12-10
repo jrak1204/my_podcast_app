@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'app_database.dart';
+
 /// Where a download is in its life. Stored as its name ('downloading', ...).
 enum DownloadStatus { downloading, downloaded, failed }
 
@@ -83,33 +85,8 @@ class DownloadRecord {
 /// Think of it like a tiny Laravel model with one table, `downloads`.
 class DownloadsStore {
   static const _table = 'downloads';
-  static Database? _db;
 
-  static Future<Database> _open() async {
-    final existing = _db;
-    if (existing != null) return existing;
-    final db = await openDatabase(
-      '${await getDatabasesPath()}/downloads.db',
-      version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE $_table (
-            episode_id    TEXT PRIMARY KEY,
-            feed_url      TEXT NOT NULL,
-            show_title    TEXT NOT NULL,
-            episode_title TEXT NOT NULL,
-            audio_url     TEXT NOT NULL,
-            file_name     TEXT NOT NULL,
-            status        TEXT NOT NULL,
-            downloaded_at INTEGER
-          )
-        ''');
-        await db.execute('CREATE INDEX idx_downloads_feed ON $_table (feed_url)');
-      },
-    );
-    _db = db;
-    return db;
-  }
+  static Future<Database> _open() => AppDatabase.open();
 
   /// Insert a record, or replace the existing one with the same episode ID.
   static Future<void> save(DownloadRecord record) async {
