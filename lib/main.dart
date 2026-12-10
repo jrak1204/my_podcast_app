@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -8,6 +7,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'download_manager.dart';
 import 'downloads_store.dart';
+import 'mini_player.dart';
+import 'player_service.dart';
 
 /// Lets code outside a screen (like the download manager) show a bottom
 /// message on whichever screen is open.
@@ -305,6 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: const MiniPlayer(),
     );
   }
 }
@@ -324,28 +326,10 @@ class EpisodesScreen extends StatefulWidget {
 }
 
 class _EpisodesScreenState extends State<EpisodesScreen> {
-  final _player = AudioPlayer();
-  String? _currentTitle;
-  String? _currentUrl;
-
-  @override
-  void dispose() {
-    _player.dispose();
-    super.dispose();
-  }
-
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  /// The show's artwork address, if the feed has a usable one.
-  Uri? _artUri() {
-    final image = widget.podcast.image;
-    if (image == null || image.isEmpty) return null;
-    final uri = Uri.tryParse(image);
-    return (uri != null && uri.hasScheme) ? uri : null;
   }
 
   Future<void> _play(Episode episode) async {
@@ -354,27 +338,12 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       _showMessage('This episode has no audio');
       return;
     }
-    setState(() {
-      _currentTitle = episode.title ?? 'Untitled episode';
-      _currentUrl = url;
-    });
     try {
-      // Play the saved file if there is one, otherwise stream as in v0.
-      final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
-      final localPath = await DownloadManager.instance.localFileFor(id);
-      // What the notification and lock screen show for this episode.
-      final mediaItem = MediaItem(
-        id: id,
-        title: episode.title,
-        album: widget.podcast.title,
-        artUri: _artUri(),
+      await PlayerService.instance.play(
+        feedUrl: widget.feedUrl,
+        podcast: widget.podcast,
+        episode: episode,
       );
-      if (localPath != null) {
-        await _player.setFilePath(localPath, tag: mediaItem);
-      } else {
-        await _player.setUrl(url, tag: mediaItem);
-      }
-      _player.play();
     } catch (e) {
       debugPrint('Playback failed: $e');
       if (!mounted) return;
@@ -412,14 +381,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     if (confirmed != true || !mounted) return;
 
     // Deleting the episode that is playing stops playback.
-    if (episode.contentUrl == _currentUrl) {
-      await _player.stop();
-      if (!mounted) return;
-      setState(() {
-        _currentTitle = null;
-        _currentUrl = null;
-      });
-    }
+    await PlayerService.instance.stopIfCurrent(episodeId);
     await DownloadManager.instance.delete(episodeId);
   }
 
@@ -475,42 +437,6 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     }
   }
 
-  Widget _playPauseButton() {
-    return StreamBuilder<PlayerState>(
-      stream: _player.playerStateStream,
-      builder: (context, snapshot) {
-        final state = snapshot.data;
-        final processing = state?.processingState;
-        final playing = state?.playing ?? false;
-
-        if (processing == ProcessingState.loading ||
-            processing == ProcessingState.buffering) {
-          return const Padding(
-            padding: EdgeInsets.all(12),
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          );
-        }
-        if (processing == ProcessingState.completed) {
-          return IconButton(
-            icon: const Icon(Icons.replay),
-            onPressed: () async {
-              await _player.seek(Duration.zero);
-              _player.play();
-            },
-          );
-        }
-        return IconButton(
-          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-          onPressed: playing ? _player.pause : _player.play,
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final episodes = widget.podcast.episodes;
@@ -520,46 +446,29 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
           ? const Center(child: Text('No episodes found'))
           // Rebuilds the list whenever a download starts, moves or finishes.
           : ListenableBuilder(
-              listenable: DownloadManager.instance,
-              builder: (context, _) => ListView.separated(
-                itemCount: episodes.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final episode = episodes[index];
-                  return ListTile(
-                    title: Text(episode.title ?? 'Untitled episode'),
-                    selected: episode.contentUrl == _currentUrl,
-                    trailing: _downloadButton(episode),
-                    onTap: () => _play(episode),
-                  );
-                },
+              listenable: Listenable.merge(
+                [DownloadManager.instance, PlayerService.instance],
               ),
+              builder: (context, _) {
+                final currentId = PlayerService.instance.current?.episodeId;
+                return ListView.separated(
+                  itemCount: episodes.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final episode = episodes[index];
+                    final id =
+                        DownloadManager.episodeIdFor(widget.feedUrl, episode);
+                    return ListTile(
+                      title: Text(episode.title ?? 'Untitled episode'),
+                      selected: id == currentId,
+                      trailing: _downloadButton(episode),
+                      onTap: () => _play(episode),
+                    );
+                  },
+                );
+              },
             ),
-      bottomNavigationBar: _currentTitle == null
-          ? null
-          : Material(
-              elevation: 8,
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              child: SafeArea(
-                child: SizedBox(
-                  height: 64,
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(
-                          _currentTitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      _playPauseButton(),
-                      const SizedBox(width: 8),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      bottomNavigationBar: const MiniPlayer(),
     );
   }
 }
