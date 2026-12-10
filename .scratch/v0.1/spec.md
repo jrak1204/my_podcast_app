@@ -38,7 +38,7 @@ Downloads continue when the app is in the background or closed.
 
 ## Assumptions (not separate tickets)
 - No download notifications in 0.1; revisit if Android requires them for long downloads.
-- A download interrupted because Android stopped the app shows as failed the next time the app opens, with the retry button.
+- A download interrupted because Android stopped the app is resumed by Android's job scheduler the next time the app opens, and finishes on its own (seen during the build, decided 2026-12-10). Only if Android has dropped the download entirely does it show as failed, with the retry button. "No automatic retry" still applies to real failures such as a lost network.
 - Deleting the episode that is currently playing stops playback.
 
 ## Saved shows move to permanent storage (changed 2026-12-09)
