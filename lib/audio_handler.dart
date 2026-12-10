@@ -1,0 +1,80 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:just_audio/just_audio.dart';
+
+import 'playback_settings.dart';
+
+/// Connects our player to Android's media system: the notification, the lock
+/// screen and headset buttons. Android sends button presses here, and we tell
+/// Android what is playing and which buttons to show.
+/// (Think of it as a small adapter class between our player and the OS.)
+class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
+  PodcastAudioHandler(this._player) {
+    // Every change in the player is passed on to Android.
+    _player.playbackEventStream.listen((_) => _broadcast());
+    _player.playingStream.listen((_) => _broadcast());
+  }
+
+  final AudioPlayer _player;
+
+  /// Tells Android what to show for the episode being loaded.
+  void setNowPlaying(MediaItem item) => mediaItem.add(item);
+
+  @override
+  Future<void> play() => _player.play();
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> seek(Duration position) => _player.seek(position);
+
+  @override
+  Future<void> rewind() => skip(-PlaybackSettings.skipBack);
+
+  @override
+  Future<void> fastForward() => skip(PlaybackSettings.skipForward);
+
+  @override
+  Future<void> stop() async {
+    await _player.stop();
+    mediaItem.add(null);
+    await super.stop();
+  }
+
+  /// Jumps forward (positive) or back (negative), kept within the episode.
+  Future<void> skip(Duration by) async {
+    var target = _player.position + by;
+    if (target < Duration.zero) target = Duration.zero;
+    final total = _player.duration;
+    if (total != null && target > total) target = total;
+    await _player.seek(target);
+  }
+
+  void _broadcast() {
+    final playing = _player.playing;
+    playbackState.add(PlaybackState(
+      controls: [
+        MediaControl.rewind,
+        if (playing) MediaControl.pause else MediaControl.play,
+        MediaControl.fastForward,
+      ],
+      systemActions: const {
+        MediaAction.seek,
+        MediaAction.seekForward,
+        MediaAction.seekBackward,
+      },
+      androidCompactActionIndices: const [0, 1, 2],
+      processingState: const {
+        ProcessingState.idle: AudioProcessingState.idle,
+        ProcessingState.loading: AudioProcessingState.loading,
+        ProcessingState.buffering: AudioProcessingState.buffering,
+        ProcessingState.ready: AudioProcessingState.ready,
+        ProcessingState.completed: AudioProcessingState.completed,
+      }[_player.processingState]!,
+      playing: playing,
+      updatePosition: _player.position,
+      bufferedPosition: _player.bufferedPosition,
+      speed: _player.speed,
+    ));
+  }
+}

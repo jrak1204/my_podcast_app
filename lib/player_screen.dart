@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'playback_settings.dart';
 import 'player_service.dart';
 
 /// The full player, opened by tapping the mini bar: titles, a seek bar with
@@ -122,23 +123,10 @@ class _Controls extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          tooltip: 'Back 15 seconds',
+          tooltip: 'Back ${PlaybackSettings.skipBack.inSeconds} seconds',
           iconSize: 40,
-          // Material has no "replay 15" icon: draw "15" inside the arrow.
-          icon: const Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(Icons.replay),
-              Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(
-                  '15',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-          onPressed: () => service.skip(const Duration(seconds: -15)),
+          icon: _SkipIcon(seconds: PlaybackSettings.skipBack.inSeconds),
+          onPressed: service.skipBack,
         ),
         const SizedBox(width: 24),
         StreamBuilder<PlayerState>(
@@ -178,10 +166,40 @@ class _Controls extends StatelessWidget {
         ),
         const SizedBox(width: 24),
         IconButton(
-          tooltip: 'Forward 30 seconds',
+          tooltip: 'Forward ${PlaybackSettings.skipForward.inSeconds} seconds',
           iconSize: 40,
-          icon: const Icon(Icons.forward_30),
-          onPressed: () => service.skip(const Duration(seconds: 30)),
+          icon: _SkipIcon(
+            seconds: PlaybackSettings.skipForward.inSeconds,
+            forward: true,
+          ),
+          onPressed: service.skipForward,
+        ),
+      ],
+    );
+  }
+}
+
+/// A circular arrow with the number of seconds inside. Material only has
+/// fixed 5/10/30 icons, and the times will become a user setting later.
+class _SkipIcon extends StatelessWidget {
+  const _SkipIcon({required this.seconds, this.forward = false});
+
+  final int seconds;
+  final bool forward;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // The forward arrow is the back arrow mirrored.
+        Transform.flip(flipX: forward, child: const Icon(Icons.replay)),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            '$seconds',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+          ),
         ),
       ],
     );

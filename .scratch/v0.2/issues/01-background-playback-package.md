@@ -20,3 +20,7 @@ Which package keeps audio playing in the background and puts controls on the loc
 ## Answer
 
 Option 1: `just_audio_background`. (Accepted by John, 2026-12-10.)
+
+## Changed (2026-12-10)
+
+Switched to option 2, `audio_service` (chosen by John during slice 3). `just_audio_background` always shows previous / play-pause / stop / next on the lock screen, with no way to show back 15 / forward 30. A small handler class (`lib/audio_handler.dart`) now tells Android which buttons to show. Skip times live in `lib/playback_settings.dart` so they can become a user setting later.

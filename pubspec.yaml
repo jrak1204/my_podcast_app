@@ -39,7 +39,7 @@ dependencies:
   path_provider: ^2.1.6
   background_downloader: ^9.7.1
   sqflite: ^2.4.6
-  just_audio_background: ^0.0.1-beta.17
+  audio_service: ^0.18.19
 
 dev_dependencies:
   flutter_test:

@@ -13,7 +13,7 @@ A spec for version 0.2 of the podcast app: playback keeps going when you leave t
 
 ## Decisions so far
 
-- [Background playback package](issues/01-background-playback-package.md): just_audio_background.
+- [Background playback package](issues/01-background-playback-package.md): audio_service (changed from just_audio_background during slice 3, so the lock screen can show back 15 / forward 30).
 - [Where the player lives](issues/02-where-the-player-lives.md): one app-wide player; mini bar on Home and Episodes.
 - [Player controls](issues/03-player-controls.md): full player screen with seek bar, back 15, forward 30.
 - [Storing playback positions](issues/04-storing-positions.md): positions table in the SQLite database (version 2).
@@ -27,4 +27,4 @@ _Nothing left: the way is clear._
 
 ## Out of scope
 
-- Later versions: auto-downloading new episodes, a Downloads screen, download notifications, directory search, managing several shows, playback speed, sleep timer, queue / up next, Android Auto.
+- Later versions: user-configurable skip back / forward times (default 15 / 30; John wants this eventually), auto-downloading new episodes, a Downloads screen, download notifications, directory search, managing several shows, playback speed, sleep timer, queue / up next, Android Auto.

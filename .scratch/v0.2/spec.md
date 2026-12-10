@@ -5,7 +5,8 @@
 **Builds on:** 0.1 (last commit 8781db8). Everything 0.1 does keeps working. The v0 rule "playback stops when leaving Episodes" is replaced.
 
 ## Packages added
-- `just_audio_background` adds background playback and the media notification to the existing `just_audio` player. Check the current version on pub.dev at build time and confirm it works with our `just_audio` 0.10.x.
+- `audio_service` 0.18.19 links the existing `just_audio` player to Android's media system (notification, lock screen, headset buttons) through a small handler class. (Changed from `just_audio_background` during slice 3: that package cannot show skip buttons on the lock screen.)
+- Skip times (15 back / 30 forward) live in one place so a later version can make them a user setting.
 
 ## Android setup
 - Manifest entries the package needs: the media playback service, its receiver, and the foreground-service and wake-lock permissions (copy them from the package's current README at build time).
@@ -49,12 +50,12 @@
 - If the app is killed mid-episode, at most the last 10 seconds of position are lost.
 
 ## Risks to check during the build
-- `just_audio_background` version compatibility and manifest setup (slice 1, first).
-- The package requires every audio source to carry a `MediaItem` tag (title, artist, artwork); missing tags cause errors.
-- Only one `AudioPlayer` may exist when the package is active, which is why the player moves to app level.
+- Manifest setup for the media service (done in slice 1).
+- The handler must be told what is playing (title, show, artwork, length) each time an episode loads.
+- One app-wide `AudioPlayer`, owned by the player service and wrapped by the handler.
 
 ## Build slices
-1. Add `just_audio_background` and the manifest entries; confirm the build runs and current playback shows a notification.
+1. Add the background playback package and the manifest entries; confirm the build runs and current playback shows a notification.
 2. Move the player to an app-wide service; mini bar on Home and Episodes; audio keeps going across screens and with the screen locked.
 3. Full player screen (seek bar, back 15, forward 30); lock screen skip buttons, show name and artwork.
 4. Positions table (database version 2) with on-device tests; save and resume; finished rule.
@@ -71,4 +72,4 @@ On the emulator:
 7. Regression: the 0.1 definition of done still passes (download, offline play, delete, failure and retry).
 
 ## Out of scope (later versions)
-Auto-downloading new episodes, a Downloads screen, download notifications, directory search, managing several shows, playback speed, sleep timer, queue / up next, Android Auto.
+User-configurable skip times, auto-downloading new episodes, a Downloads screen, download notifications, directory search, managing several shows, playback speed, sleep timer, queue / up next, Android Auto.

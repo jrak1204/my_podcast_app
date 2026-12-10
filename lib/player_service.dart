@@ -1,9 +1,11 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:podcast_search/podcast_search.dart';
 
+import 'audio_handler.dart';
 import 'download_manager.dart';
+import 'playback_settings.dart';
 
 /// What is loaded in the player right now.
 class NowPlaying {
@@ -23,8 +25,8 @@ class NowPlaying {
 /// (Like moving state out of a page component into a shared service.)
 class PlayerService extends ChangeNotifier {
   PlayerService._() {
-    // The notification's Stop button (or swiping it away) leaves the player
-    // idle: clear the mini bar then too.
+    // The notification's Stop (or swiping it away while paused) leaves the
+    // player idle: clear the mini bar then too.
     player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.idle &&
           !_loading &&
@@ -37,8 +39,22 @@ class PlayerService extends ChangeNotifier {
 
   static final PlayerService instance = PlayerService._();
 
-  /// just_audio_background allows only one player in the whole app.
   final AudioPlayer player = AudioPlayer();
+
+  /// Links the player to the notification and lock screen. Started in main().
+  late final PodcastAudioHandler handler;
+
+  Future<void> init() async {
+    handler = await AudioService.init(
+      builder: () => PodcastAudioHandler(player),
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'com.example.podcast_app.playback',
+        androidNotificationChannelName: 'Playback',
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: true,
+      ),
+    );
+  }
 
   NowPlaying? _current;
   bool _loading = false;
@@ -66,19 +82,27 @@ class PlayerService extends ChangeNotifier {
     notifyListeners();
 
     // What the notification and lock screen show for this episode.
-    final mediaItem = MediaItem(
+    var mediaItem = MediaItem(
       id: id,
       title: episode.title,
       album: showTitle,
+      artist: showTitle,
       artUri: _artUri(podcast.image),
     );
+    handler.setNowPlaying(mediaItem);
     _loading = true;
     try {
       final localPath = await DownloadManager.instance.localFileFor(id);
+      final Duration? length;
       if (localPath != null) {
-        await player.setFilePath(localPath, tag: mediaItem);
+        length = await player.setFilePath(localPath);
       } else {
-        await player.setUrl(url, tag: mediaItem);
+        length = await player.setUrl(url);
+      }
+      // Once loaded we know the length, which the lock-screen seek bar needs.
+      if (length != null) {
+        mediaItem = mediaItem.copyWith(duration: length);
+        handler.setNowPlaying(mediaItem);
       }
     } catch (e) {
       _current = null;
@@ -90,20 +114,17 @@ class PlayerService extends ChangeNotifier {
     player.play();
   }
 
-  /// Jumps forward (positive) or back (negative), kept within the episode.
-  Future<void> skip(Duration by) async {
-    var target = player.position + by;
-    if (target < Duration.zero) target = Duration.zero;
-    final total = player.duration;
-    if (total != null && target > total) target = total;
-    await player.seek(target);
-  }
+  /// Back by the user's skip-back time (15 s by default).
+  Future<void> skipBack() => handler.skip(-PlaybackSettings.skipBack);
+
+  /// Forward by the user's skip-forward time (30 s by default).
+  Future<void> skipForward() => handler.skip(PlaybackSettings.skipForward);
 
   /// Stops playback if [episodeId] is the loaded episode (used when its
   /// download is deleted).
   Future<void> stopIfCurrent(String episodeId) async {
     if (_current?.episodeId != episodeId) return;
-    await player.stop();
+    await handler.stop();
     _current = null;
     notifyListeners();
   }
