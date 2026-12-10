@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+
+import 'player_service.dart';
+
+/// The full player, opened by tapping the mini bar: titles, a seek bar with
+/// elapsed and remaining time, back 15 s, play/pause and forward 30 s.
+class PlayerScreen extends StatelessWidget {
+  const PlayerScreen({super.key});
+
+  static Route<void> route() =>
+      MaterialPageRoute(builder: (_) => const PlayerScreen());
+
+  @override
+  Widget build(BuildContext context) {
+    final service = PlayerService.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Now playing')),
+      body: ListenableBuilder(
+        listenable: service,
+        builder: (context, _) {
+          final current = service.current;
+          if (current == null) {
+            return const Center(child: Text('Nothing is playing'));
+          }
+          final text = Theme.of(context).textTheme;
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  current.title,
+                  style: text.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  current.showTitle,
+                  style: text.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                _SeekBar(player: service.player),
+                const SizedBox(height: 16),
+                _Controls(service: service),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Seek bar plus "elapsed" on the left and "-remaining" on the right.
+/// While dragging, the bar follows the finger and seeks on release.
+class _SeekBar extends StatefulWidget {
+  const _SeekBar({required this.player});
+
+  final AudioPlayer player;
+
+  @override
+  State<_SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<_SeekBar> {
+  double? _dragMs;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<Duration>(
+      stream: widget.player.positionStream,
+      builder: (context, snapshot) {
+        final totalMs = (widget.player.duration?.inMilliseconds ?? 0)
+            .toDouble();
+        final positionMs =
+            (_dragMs ?? (snapshot.data?.inMilliseconds ?? 0).toDouble()).clamp(
+              0.0,
+              totalMs > 0 ? totalMs : 0.0,
+            );
+        final remainingMs = (totalMs - positionMs).clamp(0.0, totalMs);
+        return Column(
+          children: [
+            Slider(
+              value: positionMs,
+              max: totalMs > 0 ? totalMs : 1,
+              onChanged: totalMs > 0
+                  ? (v) => setState(() => _dragMs = v)
+                  : null,
+              onChangeEnd: (v) async {
+                await widget.player.seek(Duration(milliseconds: v.round()));
+                if (mounted) setState(() => _dragMs = null);
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(formatTime(positionMs)),
+                  Text('-${formatTime(remainingMs)}'),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Controls extends StatelessWidget {
+  const _Controls({required this.service});
+
+  final PlayerService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = service.player;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          tooltip: 'Back 15 seconds',
+          iconSize: 40,
+          // Material has no "replay 15" icon: draw "15" inside the arrow.
+          icon: const Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(Icons.replay),
+              Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  '15',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          onPressed: () => service.skip(const Duration(seconds: -15)),
+        ),
+        const SizedBox(width: 24),
+        StreamBuilder<PlayerState>(
+          stream: player.playerStateStream,
+          builder: (context, snapshot) {
+            final state = snapshot.data;
+            final processing = state?.processingState;
+            final playing = state?.playing ?? false;
+            if (processing == ProcessingState.loading ||
+                processing == ProcessingState.buffering) {
+              return const SizedBox(
+                width: 72,
+                height: 72,
+                child: Padding(
+                  padding: EdgeInsets.all(18),
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+              );
+            }
+            if (processing == ProcessingState.completed) {
+              return IconButton.filled(
+                iconSize: 48,
+                icon: const Icon(Icons.replay),
+                onPressed: () async {
+                  await player.seek(Duration.zero);
+                  player.play();
+                },
+              );
+            }
+            return IconButton.filled(
+              tooltip: playing ? 'Pause' : 'Play',
+              iconSize: 48,
+              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+              onPressed: playing ? player.pause : player.play,
+            );
+          },
+        ),
+        const SizedBox(width: 24),
+        IconButton(
+          tooltip: 'Forward 30 seconds',
+          iconSize: 40,
+          icon: const Icon(Icons.forward_30),
+          onPressed: () => service.skip(const Duration(seconds: 30)),
+        ),
+      ],
+    );
+  }
+}
+
+/// 75000 ms -> "1:15"; 3725000 ms -> "1:02:05".
+String formatTime(double ms) {
+  final total = Duration(milliseconds: ms.round());
+  final h = total.inHours;
+  final m = total.inMinutes.remainder(60);
+  final s = total.inSeconds.remainder(60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
+}

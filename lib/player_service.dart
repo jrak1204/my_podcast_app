@@ -90,6 +90,15 @@ class PlayerService extends ChangeNotifier {
     player.play();
   }
 
+  /// Jumps forward (positive) or back (negative), kept within the episode.
+  Future<void> skip(Duration by) async {
+    var target = player.position + by;
+    if (target < Duration.zero) target = Duration.zero;
+    final total = player.duration;
+    if (total != null && target > total) target = total;
+    await player.seek(target);
+  }
+
   /// Stops playback if [episodeId] is the loaded episode (used when its
   /// download is deleted).
   Future<void> stopIfCurrent(String episodeId) async {
