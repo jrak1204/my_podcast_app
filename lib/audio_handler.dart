@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -24,7 +26,14 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   void setNowPlaying(MediaItem item) => mediaItem.add(item);
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    // Play after the end means "play again from the start".
+    if (_player.processingState == ProcessingState.completed) {
+      await _player.seek(Duration.zero);
+    }
+    // Not awaited: just_audio's play() only returns when playback stops.
+    unawaited(_player.play());
+  }
 
   @override
   Future<void> pause() => _player.pause();
@@ -56,7 +65,10 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _broadcast() {
-    final playing = _player.playing;
+    // just_audio still says "playing" after the end; tell Android it stopped,
+    // so the notification shows play instead of pause.
+    final playing = _player.playing &&
+        _player.processingState != ProcessingState.completed;
     playbackState.add(PlaybackState(
       controls: [
         MediaControl.rewind,
