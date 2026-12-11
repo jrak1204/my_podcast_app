@@ -31,7 +31,7 @@
 ## Lock screen and notification
 - Episode title, show name, and the show's artwork when the feed has one (none offline if it was never loaded).
 - Buttons: back 15, play/pause, forward 30.
-- While paused, swiping the notification away stops playback.
+- While paused, swiping the notification away hides it. The episode stays loaded and paused in the app, so you can carry on from there. (Changed 2026-12-11; was "stops playback".)
 
 ## Playback positions
 - New `positions` table in the existing SQLite database, added by raising the database version from 1 to 2 (existing downloads are kept).

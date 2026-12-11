@@ -96,7 +96,7 @@ class PlayerService extends ChangeNotifier {
     }
     _lastProcessing = state.processingState;
 
-    // The notification's Stop (or swiping it away while paused) leaves the
+    // Stopping (such as deleting the playing episode's download) leaves the
     // player idle: clear the mini bar then too.
     if (state.processingState == ProcessingState.idle &&
         !_loading &&

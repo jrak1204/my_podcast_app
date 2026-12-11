@@ -19,3 +19,7 @@ What do the lock screen and notification show, and what happens when you dismiss
 ## Answer
 
 Option 1: title, show name, artwork when available; back 15, play/pause, forward 30; swipe away while paused stops playback. (Accepted by John, 2026-12-10.)
+
+## Changed (2026-12-11)
+
+Swiping the paused notification away only hides it; the episode stays loaded and paused in the app. That is how it behaves on the emulator, and John chose to keep it.

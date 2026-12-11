@@ -18,7 +18,7 @@ A spec for version 0.2 of the podcast app: playback keeps going when you leave t
 - [Player controls](issues/03-player-controls.md): full player screen with seek bar, back 15, forward 30.
 - [Storing playback positions](issues/04-storing-positions.md): positions table in the SQLite database (version 2).
 - [Resume and finished rules](issues/05-resume-and-finished-rules.md): save every 10 s; resume on tap; last 30 s = finished; rows show time left or Played.
-- [Lock screen and notification](issues/06-lock-screen-and-notification.md): title, show, artwork; back 15, play/pause, forward 30.
+- [Lock screen and notification](issues/06-lock-screen-and-notification.md): title, show, artwork; back 15, play/pause, forward 30; swiping it away while paused only hides it.
 - [Write the 0.2 spec](issues/07-write-the-v0.2-spec.md): written up in [spec.md](spec.md).
 
 ## Not yet specified
