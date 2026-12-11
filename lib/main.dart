@@ -452,8 +452,12 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                     final episode = episodes[index];
                     final id =
                         DownloadManager.episodeIdFor(widget.feedUrl, episode);
+                    final progress =
+                        PlayerService.instance.positionFor(id)?.progressLabel;
                     return ListTile(
                       title: Text(episode.title ?? 'Untitled episode'),
+                      // "23 min left" / "Played"; nothing for new episodes.
+                      subtitle: progress == null ? null : Text(progress),
                       selected: id == currentId,
                       trailing: _downloadButton(episode),
                       onTap: () => _play(episode),

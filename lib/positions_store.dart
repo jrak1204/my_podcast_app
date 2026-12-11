@@ -40,6 +40,18 @@ class PositionRecord {
     return nearEnd || (wasFinished && position < finishedWithin);
   }
 
+  /// The small line under an episode row: "Played", "23 min left", or null
+  /// for an episode not started yet.
+  String? get progressLabel {
+    if (finished) return 'Played';
+    if (position <= Duration.zero) return null;
+    final total = length;
+    if (total == null || total <= Duration.zero) return 'Started';
+    final leftSeconds = (total - position).inSeconds;
+    final minutes = (leftSeconds / 60).ceil().clamp(1, 1 << 30);
+    return '$minutes min left';
+  }
+
   /// Where tapping the episode should start playing.
   Duration get resumeAt => finished ? Duration.zero : position;
 

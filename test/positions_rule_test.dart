@@ -50,4 +50,12 @@ void main() {
     expect(record(s(600), finished: false).resumeAt, s(600));
     expect(record(hour, finished: true).resumeAt, Duration.zero);
   });
+
+  test('row label: nothing when new, minutes left when started, Played', () {
+    expect(record(Duration.zero, finished: false).progressLabel, isNull);
+    expect(record(s(600), finished: false).progressLabel, '50 min left');
+    expect(record(hour - s(40), finished: false).progressLabel, '1 min left');
+    expect(record(s(61), finished: false).progressLabel, '59 min left');
+    expect(record(hour, finished: true).progressLabel, 'Played');
+  });
 }
