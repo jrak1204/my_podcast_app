@@ -5,6 +5,7 @@ import 'download_manager.dart';
 import 'downloads_store.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
+import 'shows_store.dart';
 
 /// One show's episodes: tap to play, button at the right to download.
 class EpisodesScreen extends StatefulWidget {
@@ -22,6 +23,46 @@ class EpisodesScreen extends StatefulWidget {
 }
 
 class _EpisodesScreenState extends State<EpisodesScreen> {
+  /// Whether this is one of your shows. Null until we know, so the Add
+  /// button doesn't flash up for a show you already have.
+  bool? _isMine;
+
+  @override
+  void initState() {
+    super.initState();
+    ShowsStore.changes.addListener(_checkIsMine);
+    _checkIsMine();
+  }
+
+  @override
+  void dispose() {
+    ShowsStore.changes.removeListener(_checkIsMine);
+    super.dispose();
+  }
+
+  Future<void> _checkIsMine() async {
+    try {
+      final show = await ShowsStore.find(widget.feedUrl);
+      if (!mounted) return;
+      setState(() => _isMine = show != null);
+    } catch (e) {
+      debugPrint('Could not look up this show: $e');
+    }
+  }
+
+  /// Adds this show to your shows. Returns false if it could not be saved.
+  Future<bool> _addShow() async {
+    try {
+      await ShowsStore.save(Show.fromPodcast(widget.podcast, widget.feedUrl));
+    } catch (e) {
+      debugPrint('Could not add this show: $e');
+      if (mounted) _showMessage('Could not add this podcast');
+      return false;
+    }
+    if (mounted) _showMessage('Added to your podcasts');
+    return true;
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -48,6 +89,9 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   }
 
   Future<void> _startDownload(Episode episode) async {
+    // A download is only reachable offline through its show on Home, so
+    // downloading from a show you haven't added also adds it.
+    if (_isMine != true && !await _addShow()) return;
     final ok = await DownloadManager.instance.start(
       feedUrl: widget.feedUrl,
       showTitle: widget.podcast.title ?? widget.feedUrl,
@@ -138,37 +182,59 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     final episodes = widget.podcast.episodes;
     return Scaffold(
       appBar: AppBar(title: Text(widget.podcast.title ?? 'Episodes')),
-      body: episodes.isEmpty
-          ? const Center(child: Text('No episodes found'))
-          // Rebuilds the list whenever a download starts, moves or finishes.
-          : ListenableBuilder(
-              listenable: Listenable.merge(
-                [DownloadManager.instance, PlayerService.instance],
+      body: Column(
+        children: [
+          if (_isMine == false)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _addShow,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add to your podcasts'),
+                ),
               ),
-              builder: (context, _) {
-                final currentId = PlayerService.instance.current?.episodeId;
-                return ListView.separated(
-                  itemCount: episodes.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final episode = episodes[index];
-                    final id =
-                        DownloadManager.episodeIdFor(widget.feedUrl, episode);
-                    final progress =
-                        PlayerService.instance.positionFor(id)?.progressLabel;
-                    return ListTile(
-                      title: Text(episode.title),
-                      // "23 min left" / "Played"; nothing for new episodes.
-                      subtitle: progress == null ? null : Text(progress),
-                      selected: id == currentId,
-                      trailing: _downloadButton(episode),
-                      onTap: () => _play(episode),
-                    );
-                  },
-                );
-              },
             ),
+          Expanded(
+            child: episodes.isEmpty
+                ? const Center(child: Text('No episodes found'))
+                : _episodeList(episodes),
+          ),
+        ],
+      ),
       bottomNavigationBar: const MiniPlayer(),
+    );
+  }
+
+  Widget _episodeList(List<Episode> episodes) {
+    // Rebuilds the list whenever a download starts, moves or finishes.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        DownloadManager.instance,
+        PlayerService.instance,
+      ]),
+      builder: (context, _) {
+        final currentId = PlayerService.instance.current?.episodeId;
+        return ListView.separated(
+          itemCount: episodes.length,
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final episode = episodes[index];
+            final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
+            final progress =
+                PlayerService.instance.positionFor(id)?.progressLabel;
+            return ListTile(
+              title: Text(episode.title),
+              // "23 min left" / "Played"; nothing for new episodes.
+              subtitle: progress == null ? null : Text(progress),
+              selected: id == currentId,
+              trailing: _downloadButton(episode),
+              onTap: () => _play(episode),
+            );
+          },
+        );
+      },
     );
   }
 }

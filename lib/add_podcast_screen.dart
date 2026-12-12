@@ -67,15 +67,8 @@ class _AddPodcastScreenState extends State<AddPodcastScreen> {
     setState(() => _opening = true);
     try {
       final podcast = await Feed.loadFeed(url: feedUrl);
-      // Left the screen while it was loading: don't add or open anything.
-      if (!mounted) return;
-      await ShowsStore.save(
-        Show(
-          feedUrl: feedUrl,
-          title: podcast.title ?? feedUrl,
-          artworkUrl: podcast.image,
-        ),
-      );
+      // Nothing is added here: the episodes screen has an Add button.
+      await ShowsStore.refresh(Show.fromPodcast(podcast, feedUrl));
       if (!mounted) return;
       setState(() => _opening = false);
       Navigator.of(context).push(

@@ -60,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _opening = true);
     try {
       final podcast = await Feed.loadFeed(url: show.feedUrl);
+      await ShowsStore.refresh(Show.fromPodcast(podcast, show.feedUrl));
       if (!mounted) return;
       setState(() => _opening = false);
       _openEpisodes(podcast, show.feedUrl);

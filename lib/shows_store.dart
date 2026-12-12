@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:podcast_search/podcast_search.dart' show Podcast;
+import 'package:sqflite/sqflite.dart';
 
 import 'app_database.dart';
 
@@ -10,6 +12,12 @@ class Show {
   final String feedUrl;
   final String title;
   final String? artworkUrl;
+
+  factory Show.fromPodcast(Podcast podcast, String feedUrl) => Show(
+    feedUrl: feedUrl,
+    title: podcast.title ?? feedUrl,
+    artworkUrl: podcast.image,
+  );
 
   factory Show.fromRow(Map<String, Object?> row) => Show(
     feedUrl: row['feed_url'] as String,
@@ -50,23 +58,39 @@ class ShowsStore {
   /// and the date you added it is kept.
   static Future<void> save(Show show) async {
     final db = await AppDatabase.open();
-    final details = {'title': show.title, 'artwork_url': show.artworkUrl};
     await db.transaction((txn) async {
-      final updated = await txn.update(
-        _table,
-        details,
-        where: 'feed_url = ?',
-        whereArgs: [show.feedUrl],
-      );
-      if (updated == 0) {
-        await txn.insert(_table, {
-          'feed_url': show.feedUrl,
-          ...details,
-          'added_at': DateTime.now().millisecondsSinceEpoch,
-        });
-      }
+      if (await _update(txn, show)) return;
+      await txn.insert(_table, {
+        'feed_url': show.feedUrl,
+        'title': show.title,
+        'artwork_url': show.artworkUrl,
+        'added_at': DateTime.now().millisecondsSinceEpoch,
+      });
     });
     _changes.value++;
+  }
+
+  /// Updates the title and artwork of a show you have, for example after
+  /// loading its feed. Does nothing for a show you haven't added.
+  static Future<void> refresh(Show show) async {
+    try {
+      if (await _update(await AppDatabase.open(), show)) _changes.value++;
+    } catch (e) {
+      // Not worth stopping for: the old title and artwork still work.
+      debugPrint('Could not update a show: $e');
+    }
+  }
+
+  /// Returns whether the show was there to update. Known artwork is kept when
+  /// [show] has none.
+  static Future<bool> _update(DatabaseExecutor db, Show show) async {
+    final updated = await db.update(
+      _table,
+      {'title': show.title, 'artwork_url': ?show.artworkUrl},
+      where: 'feed_url = ?',
+      whereArgs: [show.feedUrl],
+    );
+    return updated > 0;
   }
 
   static Future<void> delete(String feedUrl) async {

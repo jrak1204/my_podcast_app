@@ -40,6 +40,21 @@ void main() {
     expect((await testShows()).map((s) => s.title), ['New']);
   });
 
+  test('refresh updates a show you have, and never adds one', () async {
+    const url = '${prefix}a';
+    await ShowsStore.refresh(const Show(feedUrl: url, title: 'A'));
+    expect(await ShowsStore.find(url), isNull);
+
+    await ShowsStore.save(
+      const Show(feedUrl: url, title: 'Old', artworkUrl: '$url.jpg'),
+    );
+    // No artwork this time: the known artwork is kept.
+    await ShowsStore.refresh(const Show(feedUrl: url, title: 'New'));
+    final found = await ShowsStore.find(url);
+    expect(found?.title, 'New');
+    expect(found?.artworkUrl, '$url.jpg');
+  });
+
   test('lists A to Z ignoring case, and keeps more than 10', () async {
     for (final title in ['banana', 'Cherry', 'Apple']) {
       await ShowsStore.save(Show(feedUrl: '$prefix$title', title: title));
