@@ -1,7 +1,7 @@
 # Adding a show from search
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -17,3 +17,7 @@ What happens when you tap a search result?
 - A pasted feed address would follow the same rule as a search result.
 - A show you already have opens without the Add button.
 - Downloading an episode of a show that isn't added also adds the show; otherwise the download could not be reached offline.
+
+## Answer
+
+Option 1: a result opens the show's episodes with an Add button; downloading also adds the show. (Accepted by John, 2026-12-11.)

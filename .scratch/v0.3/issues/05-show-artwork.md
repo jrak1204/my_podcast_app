@@ -1,7 +1,7 @@
 # Show artwork
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -17,3 +17,7 @@ Where does artwork appear, and is it kept on the phone?
 - A plain podcast icon is shown when there is no artwork or it fails to load.
 - Shows saved before 0.3 have no artwork address yet; it is filled in the next time the show is opened online.
 - Run the package check and pick the version at build time; don't upgrade other packages.
+
+## Answer
+
+Option 1: artwork on Home, search results and the full player, kept on the phone with cached_network_image. (Accepted by John, 2026-12-11.)

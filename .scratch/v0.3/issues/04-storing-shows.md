@@ -1,7 +1,7 @@
 # Storing shows
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Where are your shows saved, how many, and in what order?
 ## Notes
 
 - `saved_feeds.json` is left in place after copying, as a fallback.
+
+## Answer
+
+Option 1: a shows table (database version 3), no limit, copied once from the JSON file, listed A to Z. (Accepted by John, 2026-12-11.)

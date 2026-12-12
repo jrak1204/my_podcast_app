@@ -1,7 +1,7 @@
 # Removing a show
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ How do you remove a show, and what happens to its downloads and positions?
 ## Notes
 
 - If an episode of that show is playing, it is stopped first and the mini bar is cleared.
+
+## Answer
+
+Option 1: long-press, Remove, confirm; downloads deleted, positions kept. (Accepted by John, 2026-12-11.)

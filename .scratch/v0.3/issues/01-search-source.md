@@ -1,7 +1,7 @@
 # Where search results come from
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Which podcast directory does the app search?
 
 - Apple documents a limit of roughly 20 searches per minute: plenty for one person, as long as we don't search on every keystroke (ticket 02).
 - Shows missing from Apple's directory can still be added by feed address.
+
+## Answer
+
+Option 1: Apple's podcast directory. (Accepted by John, 2026-12-11.)
