@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:podcast_search/podcast_search.dart';
+
+import 'download_manager.dart';
+import 'downloads_store.dart';
+import 'mini_player.dart';
+import 'player_service.dart';
+
+/// One show's episodes: tap to play, button at the right to download.
+class EpisodesScreen extends StatefulWidget {
+  const EpisodesScreen({
+    super.key,
+    required this.podcast,
+    required this.feedUrl,
+  });
+
+  final Podcast podcast;
+  final String feedUrl;
+
+  @override
+  State<EpisodesScreen> createState() => _EpisodesScreenState();
+}
+
+class _EpisodesScreenState extends State<EpisodesScreen> {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _play(Episode episode) async {
+    final url = episode.contentUrl;
+    if (url == null || url.isEmpty) {
+      _showMessage('This episode has no audio');
+      return;
+    }
+    try {
+      await PlayerService.instance.play(
+        feedUrl: widget.feedUrl,
+        podcast: widget.podcast,
+        episode: episode,
+      );
+    } catch (e) {
+      debugPrint('Playback failed: $e');
+      if (!mounted) return;
+      _showMessage('Could not play that episode');
+    }
+  }
+
+  Future<void> _startDownload(Episode episode) async {
+    final ok = await DownloadManager.instance.start(
+      feedUrl: widget.feedUrl,
+      showTitle: widget.podcast.title ?? widget.feedUrl,
+      episode: episode,
+    );
+    if (!ok && mounted) _showMessage('Could not start that download');
+  }
+
+  Future<void> _confirmDelete(Episode episode, String episodeId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this download?'),
+        content: Text(episode.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    // Deleting the episode that is playing stops playback.
+    await PlayerService.instance.stopIfCurrent(episodeId);
+    await DownloadManager.instance.delete(episodeId);
+  }
+
+  /// The button at the right of an episode row, showing its download state.
+  Widget _downloadButton(Episode episode) {
+    if (episode.contentUrl == null || episode.contentUrl!.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final manager = DownloadManager.instance;
+    final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
+    final record = manager.recordFor(id);
+
+    switch (record?.status) {
+      case null:
+        return IconButton(
+          tooltip: 'Download',
+          icon: const Icon(Icons.download_outlined),
+          onPressed: () => _startDownload(episode),
+        );
+      case DownloadStatus.downloading:
+        final progress = manager.progressFor(id);
+        return IconButton(
+          tooltip: 'Cancel download',
+          onPressed: () => manager.cancel(id),
+          icon: SizedBox(
+            width: 24,
+            height: 24,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CircularProgressIndicator(
+                  // No progress yet means "starting": an endless spinner.
+                  value: (progress == null || progress == 0) ? null : progress,
+                  strokeWidth: 2.5,
+                ),
+                const Icon(Icons.stop, size: 12),
+              ],
+            ),
+          ),
+        );
+      case DownloadStatus.downloaded:
+        return IconButton(
+          tooltip: 'Delete download',
+          icon: const Icon(Icons.check_circle, color: Colors.green),
+          onPressed: () => _confirmDelete(episode, id),
+        );
+      case DownloadStatus.failed:
+        return IconButton(
+          tooltip: 'Retry download',
+          icon: const Icon(Icons.refresh),
+          onPressed: () => _startDownload(episode),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final episodes = widget.podcast.episodes;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.podcast.title ?? 'Episodes')),
+      body: episodes.isEmpty
+          ? const Center(child: Text('No episodes found'))
+          // Rebuilds the list whenever a download starts, moves or finishes.
+          : ListenableBuilder(
+              listenable: Listenable.merge(
+                [DownloadManager.instance, PlayerService.instance],
+              ),
+              builder: (context, _) {
+                final currentId = PlayerService.instance.current?.episodeId;
+                return ListView.separated(
+                  itemCount: episodes.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final episode = episodes[index];
+                    final id =
+                        DownloadManager.episodeIdFor(widget.feedUrl, episode);
+                    final progress =
+                        PlayerService.instance.positionFor(id)?.progressLabel;
+                    return ListTile(
+                      title: Text(episode.title),
+                      // "23 min left" / "Played"; nothing for new episodes.
+                      subtitle: progress == null ? null : Text(progress),
+                      selected: id == currentId,
+                      trailing: _downloadButton(episode),
+                      onTap: () => _play(episode),
+                    );
+                  },
+                );
+              },
+            ),
+      bottomNavigationBar: const MiniPlayer(),
+    );
+  }
+}
