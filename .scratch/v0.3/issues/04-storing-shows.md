@@ -20,3 +20,7 @@ Where are your shows saved, how many, and in what order?
 ## Answer
 
 Option 1: a shows table (database version 3), no limit, copied once from the JSON file, listed A to Z. (Accepted by John, 2026-12-11.)
+
+## Changed (2026-12-11)
+
+Nothing is copied from `saved_feeds.json`: it has all been development data so far, and its limit of 10 was a search history, not a list of subscribed shows. The `shows` table starts empty. (John, 2026-12-11.)

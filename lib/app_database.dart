@@ -7,10 +7,11 @@ import 'package:sqflite/sqflite.dart';
 /// so data from earlier versions is kept.
 ///   1 (0.1): downloads
 ///   2 (0.2): positions
+///   3 (0.3): shows
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 2;
+  static const version = 3;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -60,6 +61,16 @@ class AppDatabase {
           length_ms   INTEGER,
           finished    INTEGER NOT NULL DEFAULT 0,
           updated_at  INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (from < 3 && to >= 3) {
+      await db.execute('''
+        CREATE TABLE shows (
+          feed_url    TEXT PRIMARY KEY,
+          title       TEXT NOT NULL,
+          artwork_url TEXT,
+          added_at    INTEGER NOT NULL
         )
       ''');
     }

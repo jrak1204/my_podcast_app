@@ -2,7 +2,7 @@
 
 **Goal:** finding and managing shows. Search for a podcast by name, see show artwork, keep as many shows as you like, and remove the ones you no longer want.
 
-**Builds on:** 0.2 (last commit b44cc9c). Everything 0.1 and 0.2 do keeps working. The limit of 10 saved feeds is gone, and the address box moves off Home.
+**Builds on:** 0.2 (last commit b44cc9c). Everything 0.1 and 0.2 do keeps working. The list of recently opened feeds on Home (a 10-entry history) is replaced by your subscribed shows, and the address box moves off Home.
 
 ## Packages added
 - `cached_network_image`, for artwork that loads quickly and still shows offline. A dry run on 2026-12-11 picked 4.1.1 and changed no existing package. No other upgrades.
@@ -11,8 +11,7 @@
 - New `shows` table in the existing SQLite database, added by raising the database version from 2 to 3 (downloads and positions are kept).
 - One row per show, keyed by feed address: title, artwork address (may be empty), added-at.
 - No limit on the number of shows.
-- The first time 0.3 starts, shows are copied once from `saved_feeds.json`. The file is left in place as a fallback but no longer used. A show removed later must not come back from it.
-- The copy also adds any show that has downloads but is missing from the old list (the old limit of 10 may have dropped it), so its downloads can be reached again.
+- Nothing is copied from the old `saved_feeds.json`. It was a history of feeds opened during development, not a list of subscriptions (John, 2026-12-11). You start with an empty list, and the old file is ignored.
 
 ## Home
 - Lists your shows A to Z (ignoring upper/lower case): artwork and title. The feed address is no longer shown.
@@ -33,7 +32,7 @@
 - A show you don't have yet has an Add button at the top. You can look and play before adding; nothing is saved until you press Add.
 - After adding, the button goes away and a short message confirms it. A show you already have never shows the button.
 - Downloading an episode of a show you haven't added also adds the show, so the download can be reached offline.
-- Opening a show you have while online refreshes its saved title and artwork address. This is how shows saved before 0.3 get their artwork.
+- Opening a show you have while online refreshes its saved title and artwork address.
 
 ## Artwork
 - Shown on Home rows, search results and the full player. The notification keeps its own artwork as in 0.2.
@@ -51,20 +50,19 @@
 - Positions saved while previewing a show you never add are kept; they are tiny.
 
 ## Risks to check during the build
-- The one-time copy must run exactly once and must not lose shows. Back up the app's data on the emulator before slice 1.
 - Cancelling a download finishes a moment later through a status update; removing a show must not leave a record or partial file behind.
 - `main.dart` holds both screens and the old feed store; move them into their own files as they change rather than in one big rewrite.
 
 ## Build slices
-1. `shows` table (database version 3) with on-device tests; one-time copy from the old list; Home reads from it, A to Z, no limit. The address box stays for now.
+1. `shows` table (database version 3) with on-device tests; Home reads from it, A to Z, and the old feed history code is removed. The address box stays for now.
 2. Add podcast screen with search and feed address; + button; the box leaves Home.
 3. Add button on Episodes (preview first); downloading adds the show.
-4. Artwork on Home, search results and the full player; filled in for existing shows.
+4. Artwork on Home, search results and the full player.
 5. Remove a show, then run the definition of done.
 
 ## Definition of done
 On the emulator:
-1. After upgrading from 0.2, all existing shows, downloads and positions are still there.
+1. After upgrading from 0.2, Home starts empty. Adding a show again brings back its downloads and positions.
 2. Search "radiolab", open a result, play an episode, go back without adding: Home doesn't list it.
 3. Open it again and press Add: Home lists it in A to Z order with artwork. Restart the app: still there.
 4. Paste a feed address in the same box: that show opens and can be added.

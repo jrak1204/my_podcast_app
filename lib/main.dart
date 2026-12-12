@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
-import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 
 import 'download_manager.dart';
 import 'downloads_store.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
+import 'shows_store.dart';
 
 /// Lets code outside a screen (like the download manager) show a bottom
 /// message on whichever screen is open.
@@ -45,77 +44,6 @@ class PodcastApp extends StatelessWidget {
   }
 }
 
-class SavedFeed {
-  const SavedFeed({required this.url, required this.title});
-
-  final String url;
-  final String title;
-
-  Map<String, dynamic> toJson() => {'url': url, 'title': title};
-
-  factory SavedFeed.fromJson(Map<String, dynamic> json) =>
-      SavedFeed(url: json['url'] as String, title: json['title'] as String);
-}
-
-class FeedStore {
-  static const _maxFeeds = 10;
-
-  static const _fileName = 'saved_feeds.json';
-
-  // Lives in the documents folder (permanent). Before 0.1 it lived in the
-  // temporary folder, which Android may clear; an old list there is moved
-  // over the first time.
-  static Future<File> _file() async {
-    final docs = await getApplicationDocumentsDirectory();
-    final file = File('${docs.path}/$_fileName');
-    if (!await file.exists()) {
-      try {
-        final old =
-            File('${(await getTemporaryDirectory()).path}/$_fileName');
-        if (await old.exists()) {
-          await old.copy(file.path);
-          await old.delete();
-        }
-      } catch (e) {
-        debugPrint('Could not move old saved feeds: $e');
-      }
-    }
-    return file;
-  }
-
-  // A missing or unreadable file means an empty list, silently.
-  static Future<List<SavedFeed>> load() async {
-    try {
-      final file = await _file();
-      if (!await file.exists()) return [];
-      final data = jsonDecode(await file.readAsString()) as List<dynamic>;
-      return data
-          .map((e) => SavedFeed.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      debugPrint('Could not read saved feeds: $e');
-      return [];
-    }
-  }
-
-  // Newest first, no duplicates, oldest dropped past the limit.
-  static Future<List<SavedFeed>> add(SavedFeed feed) async {
-    final feeds = await load();
-    feeds.removeWhere((f) => f.url == feed.url);
-    feeds.insert(0, feed);
-    if (feeds.length > _maxFeeds) {
-      feeds.removeRange(_maxFeeds, feeds.length);
-    }
-    try {
-      final file = await _file();
-      await file.writeAsString(jsonEncode(feeds.map((f) => f.toJson()).toList()));
-    } catch (e) {
-      debugPrint('Could not write saved feeds: $e');
-    }
-    return feeds;
-  }
-}
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -127,24 +55,30 @@ class _HomeScreenState extends State<HomeScreen> {
   final _controller = TextEditingController();
   String? _errorText;
   bool _loading = false;
-  List<SavedFeed> _saved = [];
+  List<Show> _shows = [];
 
   @override
   void initState() {
     super.initState();
-    _refreshSaved();
+    ShowsStore.changes.addListener(_refreshShows);
+    _refreshShows();
   }
 
   @override
   void dispose() {
+    ShowsStore.changes.removeListener(_refreshShows);
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _refreshSaved() async {
-    final feeds = await FeedStore.load();
-    if (!mounted) return;
-    setState(() => _saved = feeds);
+  Future<void> _refreshShows() async {
+    try {
+      final shows = await ShowsStore.all();
+      if (!mounted) return;
+      setState(() => _shows = shows);
+    } catch (e) {
+      debugPrint('Could not read your shows: $e');
+    }
   }
 
   bool _isValidAddress(String text) {
@@ -187,14 +121,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final podcast = await Feed.loadFeed(url: text);
-      final saved = await FeedStore.add(
-        SavedFeed(url: text, title: podcast.title ?? text),
+      await ShowsStore.save(
+        Show(
+          feedUrl: text,
+          title: podcast.title ?? text,
+          artworkUrl: podcast.image,
+        ),
       );
       if (!mounted) return;
       _controller.clear();
       setState(() {
         _loading = false;
-        _saved = saved;
       });
       _openEpisodes(podcast, text);
     } catch (e) {
@@ -215,22 +152,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _onOpenSaved(SavedFeed feed) async {
+  Future<void> _onOpenShow(Show show) async {
     setState(() => _loading = true);
     try {
-      final podcast = await Feed.loadFeed(url: feed.url);
+      final podcast = await Feed.loadFeed(url: show.feedUrl);
       if (!mounted) return;
       setState(() => _loading = false);
-      _openEpisodes(podcast, feed.url);
+      _openEpisodes(podcast, show.feedUrl);
     } catch (e) {
-      debugPrint('Saved feed load failed: $e');
+      debugPrint('Show load failed: $e');
       // Offline fallback: show this show's downloaded episodes instead.
       final offline = await DownloadManager.instance
-          .offlinePodcast(feed.url, feed.title);
+          .offlinePodcast(show.feedUrl, show.title);
       if (!mounted) return;
       setState(() => _loading = false);
       if (offline != null) {
-        _openEpisodes(offline, feed.url);
+        _openEpisodes(offline, show.feedUrl);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
@@ -278,21 +215,21 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: _saved.isEmpty
-                  ? const Center(child: Text('No saved podcasts yet'))
+              child: _shows.isEmpty
+                  ? const Center(child: Text('No podcasts yet'))
                   : ListView.separated(
-                      itemCount: _saved.length,
+                      itemCount: _shows.length,
                       separatorBuilder: (_, __) => const Divider(height: 1),
                       itemBuilder: (context, index) {
-                        final feed = _saved[index];
+                        final show = _shows[index];
                         return ListTile(
-                          title: Text(feed.title),
+                          title: Text(show.title),
                           subtitle: Text(
-                            feed.url,
+                            show.feedUrl,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          onTap: _loading ? null : () => _onOpenSaved(feed),
+                          onTap: _loading ? null : () => _onOpenShow(show),
                         );
                       },
                     ),

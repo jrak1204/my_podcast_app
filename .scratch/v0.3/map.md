@@ -19,7 +19,7 @@ A spec for version 0.3 of the podcast app: find a podcast by name instead of pas
 - [Where search results come from](issues/01-search-source.md): Apple's podcast directory.
 - [How searching works on screen](issues/02-search-screen.md): Add podcast screen behind a + button; one box for a name or feed address; searches on submit.
 - [Adding a show from search](issues/03-adding-from-search.md): preview first, then an Add button; downloading also adds the show.
-- [Storing shows](issues/04-storing-shows.md): shows table in the SQLite database (version 3); no limit; A to Z.
+- [Storing shows](issues/04-storing-shows.md): shows table in the SQLite database (version 3), starting empty; no limit; A to Z.
 - [Show artwork](issues/05-show-artwork.md): Home, search results and full player; kept on the phone with cached_network_image.
 - [Removing a show](issues/06-removing-a-show.md): long-press, confirm; downloads deleted, positions kept.
 - [Write the 0.3 spec](issues/07-write-the-v0.3-spec.md): written up in [spec.md](spec.md).
