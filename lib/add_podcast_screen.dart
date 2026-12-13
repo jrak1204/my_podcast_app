@@ -5,6 +5,7 @@ import 'episodes_screen.dart';
 import 'mini_player.dart';
 import 'network.dart';
 import 'podcast_directory.dart';
+import 'show_artwork.dart';
 import 'shows_store.dart';
 
 /// Find a podcast by name, or open one by its feed address.
@@ -136,6 +137,7 @@ class _AddPodcastScreenState extends State<AddPodcastScreen> {
         final show = _results[index];
         final publisher = show.publisher;
         return ListTile(
+          leading: ShowArtwork(url: show.artworkUrl, size: 56),
           title: Text(show.title),
           subtitle: publisher == null ? null : Text(publisher),
           onTap: _opening ? null : () => _openFeed(show.feedUrl),

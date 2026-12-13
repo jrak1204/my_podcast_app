@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'playback_settings.dart';
 import 'player_service.dart';
+import 'show_artwork.dart';
 
 /// The full player, opened by tapping the mini bar: titles, a seek bar with
 /// elapsed and remaining time, back 15 s, play/pause and forward 30 s.
@@ -30,6 +33,16 @@ class PlayerScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                // Shrinks when the screen is short or the title is long.
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, space) => ShowArtwork(
+                      url: current.artworkUrl,
+                      size: min(320, space.biggest.shortestSide),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
                 Text(
                   current.title,
                   style: text.headlineSmall,

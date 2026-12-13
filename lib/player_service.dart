@@ -16,11 +16,13 @@ class NowPlaying {
     required this.episodeId,
     required this.title,
     required this.showTitle,
+    this.artworkUrl,
   });
 
   final String episodeId;
   final String title;
   final String showTitle;
+  final String? artworkUrl;
 }
 
 /// The one app-wide audio player. Screens show it and control it, but no
@@ -146,6 +148,7 @@ class PlayerService extends ChangeNotifier {
       episodeId: id,
       title: episode.title,
       showTitle: showTitle,
+      artworkUrl: podcast.image,
     );
     notifyListeners();
 

@@ -5,6 +5,7 @@ import 'add_podcast_screen.dart';
 import 'download_manager.dart';
 import 'episodes_screen.dart';
 import 'mini_player.dart';
+import 'show_artwork.dart';
 import 'shows_store.dart';
 
 /// Your shows, A to Z.
@@ -67,10 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       debugPrint('Show load failed: $e');
       // Offline fallback: show this show's downloaded episodes instead.
-      final offline = await DownloadManager.instance.offlinePodcast(
-        show.feedUrl,
-        show.title,
-      );
+      final offline = await DownloadManager.instance.offlinePodcast(show);
       if (!mounted) return;
       setState(() => _opening = false);
       if (offline != null) {
@@ -110,6 +108,11 @@ class _HomeScreenState extends State<HomeScreen> {
               itemBuilder: (context, index) {
                 final show = _shows[index];
                 return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  leading: ShowArtwork(url: show.artworkUrl, size: 56),
                   title: Text(show.title),
                   onTap: _opening ? null : () => _onOpenShow(show),
                 );

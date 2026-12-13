@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:podcast_search/podcast_search.dart';
 
 import 'downloads_store.dart';
+import 'shows_store.dart';
 
 /// Starts, tracks and cancels episode downloads, and keeps the downloads
 /// database in step with what the downloader reports.
@@ -134,7 +135,8 @@ class DownloadManager extends ChangeNotifier {
 
   /// A show built only from its downloaded episodes, for when its feed
   /// can't load (offline). Null if the show has no downloads.
-  Future<Podcast?> offlinePodcast(String feedUrl, String showTitle) async {
+  Future<Podcast?> offlinePodcast(Show show) async {
+    final feedUrl = show.feedUrl;
     final downloaded = (await DownloadsStore.forFeed(feedUrl))
         .where((r) => r.status == DownloadStatus.downloaded)
         .toList();
@@ -142,7 +144,8 @@ class DownloadManager extends ChangeNotifier {
     final prefix = '$feedUrl|';
     return Podcast(
       url: feedUrl,
-      title: showTitle,
+      title: show.title,
+      image: show.artworkUrl,
       episodes: [
         for (final r in downloaded)
           Episode(
