@@ -1,0 +1,9 @@
+# Write the 0.4 spec
+
+Type: task
+Status: open
+Blocked by: 01, 02, 03, 04, 05
+
+## Question
+
+Turn the settled decisions into the written 0.4 spec, with build slices and a definition of done.
