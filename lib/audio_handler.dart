@@ -42,10 +42,10 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> seek(Duration position) => _player.seek(position);
 
   @override
-  Future<void> rewind() => skip(-PlaybackSettings.skipBack);
+  Future<void> rewind() => skip(-PlaybackSettings.instance.skipBack);
 
   @override
-  Future<void> fastForward() => skip(PlaybackSettings.skipForward);
+  Future<void> fastForward() => skip(PlaybackSettings.instance.skipForward);
 
   @override
   Future<void> stop() async {

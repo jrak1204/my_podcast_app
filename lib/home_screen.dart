@@ -7,6 +7,7 @@ import 'downloads_store.dart';
 import 'episodes_screen.dart';
 import 'mini_player.dart';
 import 'remove_show.dart';
+import 'settings_screen.dart';
 import 'show_artwork.dart';
 import 'shows_store.dart';
 
@@ -143,6 +144,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Podcasts'),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(SettingsScreen.route()),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
           child: SizedBox(

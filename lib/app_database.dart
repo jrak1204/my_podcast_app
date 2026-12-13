@@ -8,10 +8,11 @@ import 'package:sqflite/sqflite.dart';
 ///   1 (0.1): downloads
 ///   2 (0.2): positions
 ///   3 (0.3): shows
+///   4 (0.4): settings
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 3;
+  static const version = 4;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -71,6 +72,14 @@ class AppDatabase {
           title       TEXT NOT NULL,
           artwork_url TEXT,
           added_at    INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (from < 4 && to >= 4) {
+      await db.execute('''
+        CREATE TABLE settings (
+          name  TEXT PRIMARY KEY,
+          value TEXT NOT NULL
         )
       ''');
     }

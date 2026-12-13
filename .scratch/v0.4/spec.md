@@ -27,7 +27,7 @@ None.
 - Times on screen stay in episode time, not adjusted for speed. Saved positions and the "finished" rule are unchanged.
 
 ## Playing the next episode
-- When an episode plays to its end, the next one in that show's list starts by itself: the row below it, in the order the Episodes screen shows. Most feeds list the newest first, so this moves to older episodes. (Order to be confirmed by John.)
+- When an episode plays to its end, the next one in that show's list starts by itself: the row below it, in the order the Episodes screen shows. Most feeds list the newest first, so this moves to older episodes.
 - It works with the screen off and from any screen. The mini bar, full player and notification change to the new episode.
 - The episode that ended is marked "Played" first. Episodes already marked "Played", and episodes without audio, are passed over. A started one resumes where it stopped.
 - Opened offline, the list is the show's downloads, so it moves to the next downloaded one. Today that list shows the most recently downloaded first, which can differ from the online list. Downloads will store the release date, so both lists run the same way.

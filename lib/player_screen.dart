@@ -8,7 +8,7 @@ import 'player_service.dart';
 import 'show_artwork.dart';
 
 /// The full player, opened by tapping the mini bar: titles, a seek bar with
-/// elapsed and remaining time, back 15 s, play/pause and forward 30 s.
+/// elapsed and remaining time, skip back, play/pause and skip forward.
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({super.key});
 
@@ -136,9 +136,9 @@ class _Controls extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          tooltip: 'Back ${PlaybackSettings.skipBack.inSeconds} seconds',
+          tooltip: 'Back ${PlaybackSettings.instance.skipBack.inSeconds} seconds',
           iconSize: 40,
-          icon: _SkipIcon(seconds: PlaybackSettings.skipBack.inSeconds),
+          icon: _SkipIcon(seconds: PlaybackSettings.instance.skipBack.inSeconds),
           onPressed: service.skipBack,
         ),
         const SizedBox(width: 24),
@@ -179,10 +179,10 @@ class _Controls extends StatelessWidget {
         ),
         const SizedBox(width: 24),
         IconButton(
-          tooltip: 'Forward ${PlaybackSettings.skipForward.inSeconds} seconds',
+          tooltip: 'Forward ${PlaybackSettings.instance.skipForward.inSeconds} seconds',
           iconSize: 40,
           icon: _SkipIcon(
-            seconds: PlaybackSettings.skipForward.inSeconds,
+            seconds: PlaybackSettings.instance.skipForward.inSeconds,
             forward: true,
           ),
           onPressed: service.skipForward,

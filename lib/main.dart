@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'download_manager.dart';
 import 'home_screen.dart';
+import 'playback_settings.dart';
 import 'player_service.dart';
 
 /// Lets code outside a screen (like the download manager) show a bottom
@@ -10,6 +11,7 @@ final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PlaybackSettings.instance.load();
   // Background playback: keeps audio going when the app is in the
   // background and shows controls in the notification and lock screen.
   await PlayerService.instance.init();

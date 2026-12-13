@@ -201,11 +201,11 @@ class PlayerService extends ChangeNotifier {
     player.play();
   }
 
-  /// Back by the user's skip-back time (15 s by default).
-  Future<void> skipBack() => handler.skip(-PlaybackSettings.skipBack);
+  /// Back by your skip-back time.
+  Future<void> skipBack() => handler.skip(-PlaybackSettings.instance.skipBack);
 
-  /// Forward by the user's skip-forward time (30 s by default).
-  Future<void> skipForward() => handler.skip(PlaybackSettings.skipForward);
+  /// Forward by your skip-forward time.
+  Future<void> skipForward() => handler.skip(PlaybackSettings.instance.skipForward);
 
   /// Stops playback if [episodeId] is the loaded episode (used when its
   /// download is deleted).

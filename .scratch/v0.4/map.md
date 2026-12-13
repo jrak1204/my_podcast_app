@@ -23,11 +23,12 @@ A spec for version 0.4 of the podcast app: choose your own skip back and forward
 - [Choosing skip times](issues/03-choosing-skip-times.md): a list from 5 to 60 seconds, separately for back and forward.
 - [Playback speed](issues/04-playback-speed.md): one remembered speed for everything, 0.8× to 2.5×.
 - [Sleep timer](issues/05-sleep-timer.md): 5 to 60 minutes or "End of episode", then stop.
+- [Playing the next episode](issues/07-playing-the-next-episode.md): on by default; goes to the next one down the list, as shown.
 - [Write the 0.4 spec](issues/06-write-the-v0.4-spec.md): written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [Playing the next episode](issues/07-playing-the-next-episode.md): on by default (John, 2026-12-13); which episode counts as "next" is still open.
+_Nothing left: the way is clear._
 
 ## Out of scope
 
