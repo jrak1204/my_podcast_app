@@ -3,8 +3,10 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'add_podcast_screen.dart';
 import 'download_manager.dart';
+import 'downloads_store.dart';
 import 'episodes_screen.dart';
 import 'mini_player.dart';
+import 'remove_show.dart';
 import 'show_artwork.dart';
 import 'shows_store.dart';
 
@@ -80,6 +82,62 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// The menu shown by long-pressing a show.
+  Future<void> _showActions(Show show) async {
+    final remove = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: ShowArtwork(url: show.artworkUrl, size: 40),
+              title: Text(show.title),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Remove'),
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (remove == true && mounted) await _confirmRemove(show);
+  }
+
+  Future<void> _confirmRemove(Show show) async {
+    final downloads = DownloadManager.instance
+        .recordsForFeed(show.feedUrl)
+        .where((r) => r.status != DownloadStatus.failed)
+        .length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${show.title}?'),
+        content: Text(removeShowMessage(downloads)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await removeShow(show.feedUrl);
+    } catch (e) {
+      debugPrint('Could not remove a show: $e');
+      if (mounted) _showMessage('Could not remove ${show.title}');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,6 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   leading: ShowArtwork(url: show.artworkUrl, size: 56),
                   title: Text(show.title),
                   onTap: _opening ? null : () => _onOpenShow(show),
+                  onLongPress: _opening ? null : () => _showActions(show),
                 );
               },
             ),

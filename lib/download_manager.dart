@@ -177,6 +177,9 @@ class DownloadManager extends ChangeNotifier {
   /// Remove a downloaded episode: its file and its database record.
   Future<void> delete(String episodeId) async {
     final record = _records[episodeId];
+    // Row first: if a download finishes right now, _onStatus finds no row and
+    // deletes the file itself.
+    await DownloadsStore.delete(episodeId);
     if (record != null) {
       try {
         final file = await _fileFor(record);
@@ -185,10 +188,26 @@ class DownloadManager extends ChangeNotifier {
         debugPrint('Could not delete downloaded file: $e');
       }
     }
-    await DownloadsStore.delete(episodeId);
     _records.remove(episodeId);
     _progress.remove(episodeId);
     notifyListeners();
+  }
+
+  /// Downloads of one show, in any state.
+  List<DownloadRecord> recordsForFeed(String feedUrl) =>
+      _records.values.where((r) => r.feedUrl == feedUrl).toList();
+
+  /// Removes everything downloaded for one show: running downloads are
+  /// cancelled, files and database rows are deleted.
+  Future<void> deleteForFeed(String feedUrl) async {
+    for (final record in recordsForFeed(feedUrl)) {
+      // Deleting the row first means a download that finishes or fails in
+      // the meantime cleans up its own file (see _onStatus).
+      await delete(record.episodeId);
+      if (record.status == DownloadStatus.downloading) {
+        await cancel(record.episodeId);
+      }
+    }
   }
 
   static Future<File> _fileFor(DownloadRecord record) async {
@@ -209,7 +228,9 @@ class DownloadManager extends ChangeNotifier {
     switch (update) {
       case TaskProgressUpdate(:final progress):
         // Negative values are codes (failed, canceled...), not progress.
-        if (progress >= 0 && progress <= 1) {
+        if (progress >= 0 &&
+            progress <= 1 &&
+            _records.containsKey(episodeId)) {
           _progress[episodeId] = progress;
           notifyListeners();
         }
@@ -230,7 +251,9 @@ class DownloadManager extends ChangeNotifier {
         await DownloadsStore.setStatus(episodeId, DownloadStatus.failed);
         await _deleteFile(task);
         _progress.remove(episodeId);
-        final title = _records[episodeId]?.episodeTitle ?? 'Episode';
+        // No row: it was removed while running, so there is nothing to retry.
+        final title = (await DownloadsStore.find(episodeId))?.episodeTitle;
+        if (title == null) return;
         onFailure?.call(status == TaskStatus.notFound
             ? "Couldn't download $title: the server says it doesn't exist."
             : "Couldn't download $title. Tap retry to try again.");
@@ -246,6 +269,8 @@ class DownloadManager extends ChangeNotifier {
     }
     final fresh = await DownloadsStore.find(episodeId);
     if (fresh == null) {
+      // Cancelled, or removed while it was running: leave no file behind.
+      await _deleteFile(task);
       _records.remove(episodeId);
     } else {
       _records[episodeId] = fresh;

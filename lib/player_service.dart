@@ -14,12 +14,14 @@ import 'positions_store.dart';
 class NowPlaying {
   const NowPlaying({
     required this.episodeId,
+    required this.feedUrl,
     required this.title,
     required this.showTitle,
     this.artworkUrl,
   });
 
   final String episodeId;
+  final String feedUrl;
   final String title;
   final String showTitle;
   final String? artworkUrl;
@@ -62,7 +64,7 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> init() async {
     handler = await AudioService.init(
-      builder: () => PodcastAudioHandler(player, beforeStop: _savePosition),
+      builder: () => PodcastAudioHandler(player, beforeStop: _beforeStop),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.example.podcast_app.playback',
         androidNotificationChannelName: 'Playback',
@@ -108,6 +110,15 @@ class PlayerService extends ChangeNotifier {
     }
   }
 
+  /// Saves the position, then forgets the episode before the player stops.
+  /// Once stopped, the player reports an older position, and saving that
+  /// would overwrite the right one.
+  Future<void> _beforeStop() async {
+    await _savePosition();
+    _current = null;
+    notifyListeners();
+  }
+
   /// Saves where the loaded episode is now.
   Future<void> _savePosition({bool completed = false}) async {
     final current = _current;
@@ -146,6 +157,7 @@ class PlayerService extends ChangeNotifier {
     final showTitle = podcast.title ?? feedUrl;
     _current = NowPlaying(
       episodeId: id,
+      feedUrl: feedUrl,
       title: episode.title,
       showTitle: showTitle,
       artworkUrl: podcast.image,
@@ -198,10 +210,15 @@ class PlayerService extends ChangeNotifier {
   /// Stops playback if [episodeId] is the loaded episode (used when its
   /// download is deleted).
   Future<void> stopIfCurrent(String episodeId) async {
-    if (_current?.episodeId != episodeId) return;
-    await handler.stop();
-    _current = null;
-    notifyListeners();
+    if (_current?.episodeId == episodeId) await handler.stop();
+  }
+
+  /// Stops playback if the loaded episode belongs to this show, downloaded or
+  /// streamed (used when the show is removed).
+  Future<void> stopIfFromFeed(String feedUrl) async {
+    final current = _current;
+    if (current == null || current.feedUrl != feedUrl) return;
+    await stopIfCurrent(current.episodeId);
   }
 
   static Uri? _artUri(String? image) {
