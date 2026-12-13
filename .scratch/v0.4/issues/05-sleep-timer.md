@@ -23,3 +23,7 @@ What can you pick, and what happens when the time is up?
 Option 1: 5 to 60 minutes; pauses when time is up. (Accepted by John, 2026-12-13.)
 
 While writing the spec, "End of episode" was left out: without a queue, playback already stops at the end of every episode. It moves to the version that adds "up next".
+
+## Changed (2026-12-13)
+
+"End of episode" is back in. John wants playback to continue with the next episode by default, so the option has a purpose: see [Playing the next episode](07-playing-the-next-episode.md).
