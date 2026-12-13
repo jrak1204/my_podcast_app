@@ -2,7 +2,7 @@
 
 **Goal:** better listening. Playback keeps going when you leave the Episodes screen, lock the phone or switch apps, with controls on the lock screen and in the notification shade. Each episode remembers where you stopped.
 
-**Builds on:** 0.1 (last commit 8781db8). Everything 0.1 does keeps working. The v0 rule "playback stops when leaving Episodes" is replaced.
+**Builds on:** 0.1 (last commit aa26359). Everything 0.1 does keeps working. The v0 rule "playback stops when leaving Episodes" is replaced.
 
 ## Packages added
 - `audio_service` 0.18.19 links the existing `just_audio` player to Android's media system (notification, lock screen, headset buttons) through a small handler class. (Changed from `just_audio_background` during slice 3: that package cannot show skip buttons on the lock screen.)

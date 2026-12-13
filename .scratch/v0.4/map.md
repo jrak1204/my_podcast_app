@@ -7,7 +7,7 @@ A spec for version 0.4 of the podcast app: choose your own skip back and forward
 ## Notes
 
 - Solo engineer, personal Windows PC, Flutter in VS Code, Android first.
-- Builds on 0.3 (last commit 97003cf). Everything before it keeps working.
+- Builds on 0.3 (last commit e5c26a3). Everything before it keeps working.
 - John asked for configurable skip times on 2026-12-10, defaulting to 15 back / 30 forward.
 - Facts checked 2026-12-13:
   - Skip times already live in one file, `lib/playback_settings.dart`. The player, the notification and headset buttons all read them from there, but nothing saves a change yet.

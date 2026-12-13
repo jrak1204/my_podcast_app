@@ -7,7 +7,7 @@ A spec for version 0.2 of the podcast app: playback keeps going when you leave t
 ## Notes
 
 - Solo engineer, personal Windows PC, Flutter in VS Code, Android first.
-- Builds on 0.1 (downloads, offline playback; last commit 8781db8). Everything 0.1 does keeps working.
+- Builds on 0.1 (downloads, offline playback; last commit aa26359). Everything 0.1 does keeps working.
 - Today the player belongs to the Episodes screen and stops when you leave it. 0.2 has to move it up to app level.
 - Package facts gathered 2026-12-10: `just_audio_background` is the simple add-on to `just_audio` for background playback and media notifications; `audio_service` is the lower-level option it is built on, for custom needs (Android Auto, CarPlay, custom handlers). Check current versions on pub.dev at build time.
 

@@ -2,7 +2,7 @@
 
 **Goal:** listening settings. Choose your own skip back and forward times, listen faster or slower, carry on with the next episode when one ends, and set a sleep timer.
 
-**Builds on:** 0.3 (last commit 97003cf). Everything before it keeps working.
+**Builds on:** 0.3 (last commit e5c26a3). Everything before it keeps working.
 
 ## Packages added
 None.

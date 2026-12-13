@@ -7,7 +7,7 @@ A spec for version 0.3 of the podcast app: find a podcast by name instead of pas
 ## Notes
 
 - Solo engineer, personal Windows PC, Flutter in VS Code, Android first.
-- Builds on 0.2 (last commit b44cc9c). Everything 0.1 and 0.2 do keeps working.
+- Builds on 0.2 (last commit 31810f6). Everything 0.1 and 0.2 do keeps working.
 - Today: shows are added only by pasting a feed address; they live in `saved_feeds.json` (address + title); the list keeps 10 and silently drops the oldest; there is no way to remove one; no artwork is shown inside the app.
 - Facts checked 2026-12-11:
   - `podcast_search` 0.7.16 (already used) can search Apple's podcast directory with no account or key, or Podcast Index with a key and secret.

@@ -2,7 +2,7 @@
 
 **Goal:** finding and managing shows. Search for a podcast by name, see show artwork, keep as many shows as you like, and remove the ones you no longer want.
 
-**Builds on:** 0.2 (last commit b44cc9c). Everything 0.1 and 0.2 do keeps working. The list of recently opened feeds on Home (a 10-entry history) is replaced by your subscribed shows, and the address box moves off Home.
+**Builds on:** 0.2 (last commit 31810f6). Everything 0.1 and 0.2 do keeps working. The list of recently opened feeds on Home (a 10-entry history) is replaced by your subscribed shows, and the address box moves off Home.
 
 ## Packages added
 - `cached_network_image`, for artwork that loads quickly and still shows offline. A dry run on 2026-12-11 picked 4.1.1 and changed no existing package. No other upgrades.
