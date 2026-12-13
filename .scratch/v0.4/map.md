@@ -18,16 +18,16 @@ A spec for version 0.4 of the podcast app: choose your own skip back and forward
 
 ## Decisions so far
 
-_None yet._
+- [Where the controls go](issues/01-where-the-controls-go.md): speed and sleep timer on the full player; skip times on a Settings screen behind a gear on Home.
+- [Saving settings](issues/02-saving-settings.md): settings table in the SQLite database (version 4).
+- [Choosing skip times](issues/03-choosing-skip-times.md): a list from 5 to 60 seconds, separately for back and forward.
+- [Playback speed](issues/04-playback-speed.md): one remembered speed for everything, 0.8× to 2.5×.
+- [Sleep timer](issues/05-sleep-timer.md): 5 to 60 minutes, then pause; "End of episode" waits for a queue.
+- [Write the 0.4 spec](issues/06-write-the-v0.4-spec.md): written up in [spec.md](spec.md).
 
-## Open tickets
+## Not yet specified
 
-- [Where the controls go](issues/01-where-the-controls-go.md)
-- [Saving settings](issues/02-saving-settings.md)
-- [Choosing skip times](issues/03-choosing-skip-times.md)
-- [Playback speed](issues/04-playback-speed.md)
-- [Sleep timer](issues/05-sleep-timer.md)
-- [Write the 0.4 spec](issues/06-write-the-v0.4-spec.md) (blocked by all of the above)
+_Nothing left: the way is clear._
 
 ## Out of scope
 

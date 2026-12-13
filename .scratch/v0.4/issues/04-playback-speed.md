@@ -1,7 +1,7 @@
 # Playback speed
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Which speeds, and what does a speed apply to?
 
 - Voices keep their normal pitch.
 - Times on screen ("23 min left", the seek bar) stay in episode time, not adjusted for speed.
+
+## Answer
+
+Option 1: one remembered speed for everything, 0.8× to 2.5×. (Accepted by John, 2026-12-13.)

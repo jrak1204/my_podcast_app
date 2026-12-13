@@ -1,7 +1,7 @@
 # Choosing skip times
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Which skip times can you pick?
 
 - A change applies straight away, also to the notification and headset buttons.
 - The numbers inside the player's skip buttons follow your choice.
+
+## Answer
+
+Option 1: pick from 5, 10, 15, 20, 30, 45 or 60 seconds, separately for back and forward. (Accepted by John, 2026-12-13.)

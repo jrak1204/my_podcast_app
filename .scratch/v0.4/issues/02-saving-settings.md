@@ -1,7 +1,7 @@
 # Saving settings
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -15,3 +15,7 @@ Where are your choices saved?
 ## Notes
 
 - Settings are read once at startup, before the first screen. If they can't be read, the app uses the defaults (15 / 30 / 1×).
+
+## Answer
+
+Option 1: a settings table in the SQLite database (version 4). (Accepted by John, 2026-12-13.)
