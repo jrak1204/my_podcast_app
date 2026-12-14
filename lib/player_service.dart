@@ -10,6 +10,7 @@ import 'download_manager.dart';
 import 'next_episode.dart';
 import 'playback_settings.dart';
 import 'positions_store.dart';
+import 'sleep_timer.dart';
 
 /// What is loaded in the player right now.
 class NowPlaying {
@@ -66,6 +67,7 @@ class PlayerService extends ChangeNotifier {
   /// replaced it.
   int _request = 0;
   bool _loading = false;
+  bool _wasPlaying = false;
   Timer? _saveTimer;
   final Map<String, PositionRecord> _positions = {};
 
@@ -99,6 +101,7 @@ class PlayerService extends ChangeNotifier {
         androidStopForegroundOnPause: true,
       ),
     );
+    SleepTimer.instance.onTimeUp = () => unawaited(player.pause());
     PlaybackSettings.instance.addListener(_applySpeed);
     await _applySpeed();
     try {
@@ -111,6 +114,9 @@ class PlayerService extends ChangeNotifier {
   }
 
   void _onPlayerState(PlayerState state) {
+    if (state.playing && !_wasPlaying) SleepTimer.instance.playbackStarted();
+    _wasPlaying = state.playing;
+
     // Save every 10 s while playing; save once more on pause.
     if (state.playing && state.processingState != ProcessingState.completed) {
       _saveTimer ??= Timer.periodic(_saveEvery, (_) => _savePosition());
@@ -136,6 +142,7 @@ class PlayerService extends ChangeNotifier {
   /// one to play, start it. Returns whether one follows.
   bool _onEnded() {
     final saved = _savePosition(completed: true);
+    if (SleepTimer.instance.episodeEnded()) return false;
     final next = _nextEpisode();
     if (next == null) return false;
     unawaited(_playNext(next, after: saved));

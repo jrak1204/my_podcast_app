@@ -6,10 +6,12 @@ import 'package:just_audio/just_audio.dart';
 import 'playback_settings.dart';
 import 'player_service.dart';
 import 'show_artwork.dart';
+import 'sleep_button.dart';
+import 'sleep_timer.dart';
 import 'speed_button.dart';
 
 /// The full player, opened by tapping the mini bar: titles, a seek bar with
-/// elapsed and remaining time, skip back, play/pause, skip forward and speed.
+/// elapsed and remaining time, skip back, play/pause, skip forward, speed and sleep timer.
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({super.key});
 
@@ -60,7 +62,14 @@ class PlayerScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 _Controls(service: service),
                 const SizedBox(height: 8),
-                const SpeedButton(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SpeedButton(),
+                    const SizedBox(width: 16),
+                    SleepButton(timer: SleepTimer.instance),
+                  ],
+                ),
               ],
             ),
           );
