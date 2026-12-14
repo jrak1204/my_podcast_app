@@ -15,6 +15,7 @@ void main() {
     await SettingsStore.delete(PlaybackSettings.skipBackName);
     await SettingsStore.delete(PlaybackSettings.skipForwardName);
     await SettingsStore.delete(PlaybackSettings.speedName);
+    await SettingsStore.delete(PlaybackSettings.playNextName);
   }
 
   // Before as well: the app may already have saved choices.
@@ -26,6 +27,7 @@ void main() {
     expect(settings.skipBack, const Duration(seconds: 15));
     expect(settings.skipForward, const Duration(seconds: 30));
     expect(settings.speed, 1.0);
+    expect(settings.playNext, isTrue);
   });
 
   test('choices are saved and read back', () async {
@@ -33,15 +35,18 @@ void main() {
     await settings.setSkipBack(const Duration(seconds: 10));
     await settings.setSkipForward(const Duration(seconds: 45));
     await settings.setSpeed(1.75);
+    await settings.setPlayNext(false);
     expect(await SettingsStore.all(), {
       PlaybackSettings.skipBackName: '10',
       PlaybackSettings.skipForwardName: '45',
       PlaybackSettings.speedName: '1.75',
+      PlaybackSettings.playNextName: 'false',
     });
     await settings.load();
     expect(settings.skipBack, const Duration(seconds: 10));
     expect(settings.skipForward, const Duration(seconds: 45));
     expect(settings.speed, 1.75);
+    expect(settings.playNext, isFalse);
   });
 
   test('a damaged value falls back to its default', () async {

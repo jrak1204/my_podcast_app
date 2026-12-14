@@ -62,8 +62,16 @@ Future<void> pickAndSave<T>({
     label: label,
   );
   if (picked == null) return;
+  await saveSetting(messenger, () => save(picked));
+}
+
+/// Runs [save], and says so if the setting could not be saved.
+Future<void> saveSetting(
+  ScaffoldMessengerState messenger,
+  Future<void> Function() save,
+) async {
   try {
-    await save(picked);
+    await save();
   } catch (e) {
     debugPrint('Could not save a setting: $e');
     messenger

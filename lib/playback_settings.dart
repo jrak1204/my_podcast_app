@@ -4,7 +4,7 @@ import 'settings_store.dart';
 
 /// Your playback choices, kept between app starts. Everything that skips
 /// reads its times from here: the full player, the notification, the lock
-/// screen and headset buttons. The player follows [speed].
+/// screen and headset buttons. The player follows [speed] and [playNext].
 class PlaybackSettings extends ChangeNotifier {
   PlaybackSettings._();
 
@@ -33,14 +33,19 @@ class PlaybackSettings extends ChangeNotifier {
   static const skipBackName = 'skip_back_seconds';
   static const skipForwardName = 'skip_forward_seconds';
   static const speedName = 'speed';
+  static const playNextName = 'play_next_episode';
 
   Duration _skipBack = defaultSkipBack;
   Duration _skipForward = defaultSkipForward;
   double _speed = defaultSpeed;
+  bool _playNext = true;
 
   Duration get skipBack => _skipBack;
   Duration get skipForward => _skipForward;
   double get speed => _speed;
+
+  /// Whether the next episode starts by itself when one ends.
+  bool get playNext => _playNext;
 
   /// Reads the saved choices. Call once in main(), before the first screen.
   /// Anything missing or unreadable gets its default.
@@ -54,6 +59,7 @@ class PlaybackSettings extends ChangeNotifier {
     _skipBack = parseSkip(saved[skipBackName]) ?? defaultSkipBack;
     _skipForward = parseSkip(saved[skipForwardName]) ?? defaultSkipForward;
     _speed = parseSpeed(saved[speedName]) ?? defaultSpeed;
+    _playNext = saved[playNextName] != 'false';
     notifyListeners();
   }
 
@@ -90,5 +96,11 @@ class PlaybackSettings extends ChangeNotifier {
     _speed = speed;
     notifyListeners();
     return SettingsStore.save(speedName, '$speed');
+  }
+
+  Future<void> setPlayNext(bool on) {
+    _playNext = on;
+    notifyListeners();
+    return SettingsStore.save(playNextName, '$on');
   }
 }

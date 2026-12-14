@@ -16,6 +16,7 @@ class DownloadRecord {
     required this.fileName,
     required this.status,
     this.downloadedAt,
+    this.publishedAt,
   });
 
   final String episodeId;
@@ -31,6 +32,9 @@ class DownloadRecord {
 
   /// When the download finished. Null until status is downloaded.
   final DateTime? downloadedAt;
+
+  /// When the episode was released, if the feed says so.
+  final DateTime? publishedAt;
 
   /// The identity of an episode: feed guid plus feed address, or the audio
   /// address when the feed gives the episode no guid.
@@ -52,6 +56,7 @@ class DownloadRecord {
       fileName: fileName,
       status: status ?? this.status,
       downloadedAt: downloadedAt ?? this.downloadedAt,
+      publishedAt: publishedAt,
     );
   }
 
@@ -64,10 +69,12 @@ class DownloadRecord {
         'file_name': fileName,
         'status': status.name,
         'downloaded_at': downloadedAt?.millisecondsSinceEpoch,
+        'published_at': publishedAt?.millisecondsSinceEpoch,
       };
 
   factory DownloadRecord.fromRow(Map<String, Object?> row) {
     final at = row['downloaded_at'] as int?;
+    final published = row['published_at'] as int?;
     return DownloadRecord(
       episodeId: row['episode_id'] as String,
       feedUrl: row['feed_url'] as String,
@@ -77,6 +84,9 @@ class DownloadRecord {
       fileName: row['file_name'] as String,
       status: DownloadStatus.values.byName(row['status'] as String),
       downloadedAt: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at),
+      publishedAt: published == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(published),
     );
   }
 }
@@ -102,13 +112,14 @@ class DownloadsStore {
     return rows.isEmpty ? null : DownloadRecord.fromRow(rows.first);
   }
 
-  /// All records for one show, newest download first.
+  /// All records for one show, newest episode first, like most feeds.
+  /// Episodes without a release date come last, newest download first.
   static Future<List<DownloadRecord>> forFeed(String feedUrl) async {
     final db = await _open();
     final rows = await db.query(_table,
         where: 'feed_url = ?',
         whereArgs: [feedUrl],
-        orderBy: 'downloaded_at DESC');
+        orderBy: 'published_at DESC, downloaded_at DESC');
     return rows.map(DownloadRecord.fromRow).toList();
   }
 
@@ -128,6 +139,16 @@ class DownloadsStore {
             ? DateTime.now().millisecondsSinceEpoch
             : null,
       },
+      where: 'episode_id = ?',
+      whereArgs: [episodeId],
+    );
+  }
+
+  static Future<void> setPublishedAt(String episodeId, DateTime date) async {
+    final db = await _open();
+    await db.update(
+      _table,
+      {'published_at': date.millisecondsSinceEpoch},
       where: 'episode_id = ?',
       whereArgs: [episodeId],
     );

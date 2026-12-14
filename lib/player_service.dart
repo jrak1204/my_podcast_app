@@ -7,6 +7,7 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'audio_handler.dart';
 import 'download_manager.dart';
+import 'next_episode.dart';
 import 'playback_settings.dart';
 import 'positions_store.dart';
 
@@ -51,10 +52,21 @@ class PlayerService extends ChangeNotifier {
   /// Links the player to the notification and lock screen. Started in main().
   late final PodcastAudioHandler handler;
 
+  /// Called with a short message when the next episode can't be played. Set
+  /// in main().
+  void Function(String message)? onProblem;
+
   NowPlaying? _current;
+
+  // The list the loaded episode came from, to find the next one.
+  Podcast? _podcast;
+  Episode? _episode;
+
+  /// Counts loads and stops, so a load can tell that something newer has
+  /// replaced it.
+  int _request = 0;
   bool _loading = false;
   Timer? _saveTimer;
-  ProcessingState? _lastProcessing;
   final Map<String, PositionRecord> _positions = {};
 
   NowPlaying? get current => _current;
@@ -75,7 +87,11 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> init() async {
     handler = await AudioService.init(
-      builder: () => PodcastAudioHandler(player, beforeStop: _beforeStop),
+      builder: () => PodcastAudioHandler(
+        player,
+        beforeStop: _beforeStop,
+        onEnded: _onEnded,
+      ),
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.example.podcast_app.playback',
         androidNotificationChannelName: 'Playback',
@@ -106,13 +122,6 @@ class PlayerService extends ChangeNotifier {
       }
     }
 
-    // Played to the end: finished (saved once, not on every later event).
-    if (state.processingState == ProcessingState.completed &&
-        _lastProcessing != ProcessingState.completed) {
-      _savePosition(completed: true);
-    }
-    _lastProcessing = state.processingState;
-
     // Stopping (such as deleting the playing episode's download) leaves the
     // player idle: clear the mini bar then too.
     if (state.processingState == ProcessingState.idle &&
@@ -123,13 +132,70 @@ class PlayerService extends ChangeNotifier {
     }
   }
 
+  /// An episode played to its end: mark it finished and, if there is a next
+  /// one to play, start it. Returns whether one follows.
+  bool _onEnded() {
+    final saved = _savePosition(completed: true);
+    final next = _nextEpisode();
+    if (next == null) return false;
+    unawaited(_playNext(next, after: saved));
+    return true;
+  }
+
+  /// What should play by itself after the loaded episode, if anything.
+  Episode? _nextEpisode() {
+    final current = _current;
+    final podcast = _podcast;
+    // Not playing: the seek bar was dragged to the end while paused.
+    if (current == null || podcast == null || !player.playing) return null;
+    if (!PlaybackSettings.instance.playNext) return null;
+    return nextEpisode(
+      podcast.episodes,
+      feedUrl: current.feedUrl,
+      currentId: current.episodeId,
+      isPlayed: (id) => _positions[id]?.finished ?? false,
+    );
+  }
+
+  Future<void> _playNext(Episode next, {required Future<void> after}) async {
+    final ended = _current!;
+    final endedEpisode = _episode!;
+    final podcast = _podcast!;
+    final request = _request;
+    await after;
+    // Something else was started or stopped in the meantime.
+    if (request != _request) return;
+    try {
+      // The player is still set to "playing", so it starts once loaded,
+      // unless you pause in the meantime.
+      await _load(feedUrl: ended.feedUrl, podcast: podcast, episode: next);
+    } catch (e) {
+      debugPrint('Could not play the next episode: $e');
+      onProblem?.call('Could not play the next episode');
+      // Put the one that ended back, ready to play again.
+      await player.pause();
+      try {
+        await _load(
+          feedUrl: ended.feedUrl,
+          podcast: podcast,
+          episode: endedEpisode,
+        );
+      } catch (e) {
+        debugPrint('Could not reload the episode that ended: $e');
+      }
+    }
+  }
+
   /// Saves the position, then forgets the episode before the player stops.
   /// Once stopped, the player reports an older position, and saving that
   /// would overwrite the right one.
   Future<void> _beforeStop() async {
-    await _savePosition();
+    _request++;
+    final saved = _savePosition();
+    _loading = false;
     _current = null;
     notifyListeners();
+    await saved;
   }
 
   /// Saves where the loaded episode is now.
@@ -159,12 +225,29 @@ class PlayerService extends ChangeNotifier {
     required Podcast podcast,
     required Episode episode,
   }) async {
+    final loaded = await _load(
+      feedUrl: feedUrl,
+      podcast: podcast,
+      episode: episode,
+    );
+    if (loaded) unawaited(player.play());
+  }
+
+  /// Loads [episode] at the position where it should start. Returns false if
+  /// something newer replaced it while loading. Throws if it can't be loaded.
+  Future<bool> _load({
+    required String feedUrl,
+    required Podcast podcast,
+    required Episode episode,
+  }) async {
     final url = episode.contentUrl;
     if (url == null || url.isEmpty) {
       throw StateError('This episode has no audio');
     }
+    final request = ++_request;
     // Remember where the previous episode was before replacing it.
     await _savePosition();
+    if (request != _request) return false;
 
     final id = DownloadManager.episodeIdFor(feedUrl, episode);
     final showTitle = podcast.title ?? feedUrl;
@@ -175,6 +258,8 @@ class PlayerService extends ChangeNotifier {
       showTitle: showTitle,
       artworkUrl: podcast.image,
     );
+    _podcast = podcast;
+    _episode = episode;
     notifyListeners();
 
     // What the notification and lock screen show for this episode.
@@ -189,29 +274,38 @@ class PlayerService extends ChangeNotifier {
     _loading = true;
     try {
       final localPath = await DownloadManager.instance.localFileFor(id);
-      final Duration? length;
-      if (localPath != null) {
-        length = await player.setFilePath(localPath);
-      } else {
-        length = await player.setUrl(url);
+      final start = (await PositionsStore.find(id))?.resumeAt;
+      if (request != _request) return false;
+      Future<Duration?> load() => localPath != null
+          ? player.setFilePath(localPath, initialPosition: start)
+          : player.setUrl(url, initialPosition: start);
+      Duration? length;
+      try {
+        length = await load();
+      } on PlayerInterruptedException {
+        if (request != _request) return false;
+        // Two quick taps while the player is still starting up cancel both
+        // loads, also the newest. Reset the player and try that one again.
+        await player.stop();
+        if (request != _request) return false;
+        length = await load();
       }
+      if (request != _request) return false;
       // Once loaded we know the length, which the lock-screen seek bar needs.
       if (length != null) {
         mediaItem = mediaItem.copyWith(duration: length);
         handler.setNowPlaying(mediaItem);
       }
-      final saved = await PositionsStore.find(id);
-      if (saved != null && saved.resumeAt > Duration.zero) {
-        await player.seek(saved.resumeAt);
-      }
+      return true;
     } catch (e) {
+      // Interrupted by something newer, which is in charge now.
+      if (request != _request) return false;
       _current = null;
       notifyListeners();
       rethrow;
     } finally {
-      _loading = false;
+      if (request == _request) _loading = false;
     }
-    player.play();
   }
 
   /// Back by your skip-back time.

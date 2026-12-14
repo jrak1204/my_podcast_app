@@ -10,7 +10,7 @@ import 'playback_settings.dart';
 /// Android what is playing and which buttons to show.
 /// (Think of it as a small adapter class between our player and the OS.)
 class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
-  PodcastAudioHandler(this._player, {this.beforeStop}) {
+  PodcastAudioHandler(this._player, {this.beforeStop, this.onEnded}) {
     // Every change in the player is passed on to Android.
     _player.playbackEventStream.listen((_) => _broadcast());
     _player.playingStream.listen((_) => _broadcast());
@@ -22,6 +22,13 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Runs just before stopping, while the position is still known (used to
   /// save where you stopped).
   final Future<void> Function()? beforeStop;
+
+  /// Runs once each time an episode plays to its end. Returns whether another
+  /// one follows by itself.
+  final bool Function()? onEnded;
+
+  ProcessingState? _lastProcessing;
+  bool _anotherFollows = false;
 
   /// Tells Android what to show for the episode being loaded.
   void setNowPlaying(MediaItem item) => mediaItem.add(item);
@@ -66,10 +73,18 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _broadcast() {
+    final ended = _player.processingState == ProcessingState.completed;
+    if (ended && _lastProcessing != ProcessingState.completed) {
+      _lastProcessing = ProcessingState.completed;
+      _anotherFollows = onEnded?.call() ?? false;
+    }
+    _lastProcessing = _player.processingState;
+
     // just_audio still says "playing" after the end; tell Android it stopped,
-    // so the notification shows play instead of pause.
-    final playing = _player.playing &&
-        _player.processingState != ProcessingState.completed;
+    // so the notification shows play instead of pause. Not when another
+    // episode follows: with the screen off, Android may not let an app that
+    // stopped start playing again.
+    final playing = _player.playing && (!ended || _anotherFollows);
     playbackState.add(PlaybackState(
       controls: [
         MediaControl.rewind,

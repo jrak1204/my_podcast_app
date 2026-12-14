@@ -46,6 +46,17 @@ class SettingsScreen extends StatelessWidget {
                 save: settings.setSkipForward,
               ),
             ),
+            SwitchListTile(
+              title: const Text('Play next episode'),
+              subtitle: const Text(
+                'When an episode ends, play the next one in the list',
+              ),
+              value: settings.playNext,
+              onChanged: (on) => saveSetting(
+                ScaffoldMessenger.of(context),
+                () => settings.setPlayNext(on),
+              ),
+            ),
           ],
         ),
       ),

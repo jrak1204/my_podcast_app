@@ -28,10 +28,16 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
   }
 
-  /// The database answers outside the test's control, so wait for the screen
-  /// to catch up (at most 5 seconds).
+  // The database answers outside the test's control, so wait for the screen
+  // to catch up (at most 5 seconds).
   Future<void> pumpUntilGone(WidgetTester tester, Finder finder) async {
     for (var i = 0; i < 50 && finder.evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> pumpUntilFound(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 50 && finder.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
@@ -42,6 +48,7 @@ void main() {
     await openEpisodes(tester);
     expect(await ShowsStore.find(url), isNull);
 
+    await pumpUntilFound(tester, find.text(addLabel));
     await tester.tap(find.text(addLabel));
     await pumpUntilGone(tester, find.text(addLabel));
     expect((await ShowsStore.find(url))?.title, 'Test show');

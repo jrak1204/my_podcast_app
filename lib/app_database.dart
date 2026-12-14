@@ -9,10 +9,11 @@ import 'package:sqflite/sqflite.dart';
 ///   2 (0.2): positions
 ///   3 (0.3): shows
 ///   4 (0.4): settings
+///   5 (0.4): release date on downloads
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 4;
+  static const version = 5;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -82,6 +83,11 @@ class AppDatabase {
           value TEXT NOT NULL
         )
       ''');
+    }
+    if (from < 5 && to >= 5) {
+      await db.execute(
+        'ALTER TABLE downloads ADD COLUMN published_at INTEGER',
+      );
     }
   }
 }

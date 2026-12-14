@@ -31,7 +31,7 @@ None.
 - It works with the screen off and from any screen. The mini bar, full player and notification change to the new episode.
 - The episode that ended is marked "Played" first. Episodes already marked "Played", and episodes without audio, are passed over. A started one resumes where it stopped.
 - Opened offline, the list is the show's downloads, so it moves to the next downloaded one. Today that list shows the most recently downloaded first, which can differ from the online list. Downloads will store the release date, so both lists run the same way.
-- It stops at the end of the list, or if the next episode can't be played (with a short message). The replay button then shows, as today.
+- It stops at the end of the list, with the replay button, as today. If the next episode can't be played, a short message shows and the one that ended is loaded again, ready to play from the start.
 - With the switch off, playback stops at the end of every episode, as in 0.3.
 
 ## Sleep timer

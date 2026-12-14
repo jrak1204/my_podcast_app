@@ -15,11 +15,14 @@ Future<void> main() async {
   // Background playback: keeps audio going when the app is in the
   // background and shows controls in the notification and lock screen.
   await PlayerService.instance.init();
-  DownloadManager.instance.onFailure = (message) {
+  void showMessage(String message) {
     messengerKey.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-  };
+  }
+
+  PlayerService.instance.onProblem = showMessage;
+  DownloadManager.instance.onFailure = showMessage;
   try {
     await DownloadManager.instance.init();
   } catch (e) {

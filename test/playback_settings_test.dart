@@ -36,6 +36,17 @@ void main() {
     expect(find.text('1.75×'), findsOneWidget);
   });
 
+  testWidgets('the next-episode switch is on until you turn it off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
+    expect(PlaybackSettings.instance.playNext, isTrue);
+    await tester.tap(find.text('Play next episode'));
+    await tester.pumpAndSettle();
+    expect(PlaybackSettings.instance.playNext, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+  });
+
   testWidgets('picking a skip time shows and applies it', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
     expect(find.text('15 seconds'), findsOneWidget);

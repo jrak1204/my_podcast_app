@@ -105,6 +105,7 @@ class DownloadManager extends ChangeNotifier {
       audioUrl: audioUrl,
       fileName: fileName,
       status: DownloadStatus.downloading,
+      publishedAt: episode.publicationDate,
     );
     await DownloadsStore.save(record);
     _records[episodeId] = record;
@@ -131,6 +132,26 @@ class DownloadManager extends ChangeNotifier {
       notifyListeners();
     }
     return queued;
+  }
+
+  /// Fills in release dates for downloads made before the app stored them.
+  /// Called when a show's feed has loaded.
+  Future<void> fillReleaseDates(String feedUrl, List<Episode> episodes) async {
+    try {
+      for (final episode in episodes) {
+        final date = episode.publicationDate;
+        final id = episodeIdFor(feedUrl, episode);
+        final record = _records[id];
+        if (date == null || record == null || record.publishedAt != null) {
+          continue;
+        }
+        await DownloadsStore.setPublishedAt(id, date);
+        final fresh = await DownloadsStore.find(id);
+        if (fresh != null) _records[id] = fresh;
+      }
+    } catch (e) {
+      debugPrint('Could not save release dates: $e');
+    }
   }
 
   /// A show built only from its downloaded episodes, for when its feed

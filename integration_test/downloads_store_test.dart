@@ -9,7 +9,7 @@ void main() {
 
   const feed = 'https://example.test/feed.xml';
 
-  DownloadRecord record(String guid, {String? audio}) {
+  DownloadRecord record(String guid, {String? audio, DateTime? published}) {
     final audioUrl = audio ?? 'https://example.test/$guid.mp3';
     return DownloadRecord(
       episodeId:
@@ -20,6 +20,7 @@ void main() {
       audioUrl: audioUrl,
       fileName: '$guid.mp3',
       status: DownloadStatus.downloading,
+      publishedAt: published,
     );
   }
 
@@ -60,6 +61,27 @@ void main() {
     await DownloadsStore.delete(a.episodeId);
     expect(await DownloadsStore.find(a.episodeId), isNull);
     expect((await DownloadsStore.forFeed(feed)).length, 1);
+  });
+
+  test('a show lists the newest episode first, whatever the download order',
+      () async {
+    for (final (guid, published) in [
+      ('old', DateTime(2026, 1, 1)),
+      ('new', DateTime(2026, 3, 1)),
+      ('undated', null),
+      ('middle', null),
+    ]) {
+      final r = record(guid, published: published);
+      await DownloadsStore.save(r);
+      await DownloadsStore.setStatus(r.episodeId, DownloadStatus.downloaded);
+    }
+    // Filled in later, as for downloads made before dates were stored.
+    await DownloadsStore.setPublishedAt(
+        record('middle').episodeId, DateTime(2026, 2, 1));
+    expect(
+      (await DownloadsStore.forFeed(feed)).map((r) => r.episodeTitle),
+      ['Episode new', 'Episode middle', 'Episode old', 'Episode undated'],
+    );
   });
 
   test('saving the same episode again replaces it, not duplicates it',
