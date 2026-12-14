@@ -4,7 +4,7 @@ import 'settings_store.dart';
 
 /// Your playback choices, kept between app starts. Everything that skips
 /// reads its times from here: the full player, the notification, the lock
-/// screen and headset buttons.
+/// screen and headset buttons. The player follows [speed].
 class PlaybackSettings extends ChangeNotifier {
   PlaybackSettings._();
 
@@ -21,18 +21,26 @@ class PlaybackSettings extends ChangeNotifier {
     Duration(seconds: 60),
   ];
 
+  /// The speeds you can pick from, where 1 is normal.
+  static const speedChoices = [0.8, 1.0, 1.2, 1.5, 1.75, 2.0, 2.5];
+
   static const defaultSkipBack = Duration(seconds: 15);
   static const defaultSkipForward = Duration(seconds: 30);
+
+  static const defaultSpeed = 1.0;
 
   // Names in the settings table.
   static const skipBackName = 'skip_back_seconds';
   static const skipForwardName = 'skip_forward_seconds';
+  static const speedName = 'speed';
 
   Duration _skipBack = defaultSkipBack;
   Duration _skipForward = defaultSkipForward;
+  double _speed = defaultSpeed;
 
   Duration get skipBack => _skipBack;
   Duration get skipForward => _skipForward;
+  double get speed => _speed;
 
   /// Reads the saved choices. Call once in main(), before the first screen.
   /// Anything missing or unreadable gets its default.
@@ -45,6 +53,7 @@ class PlaybackSettings extends ChangeNotifier {
     }
     _skipBack = parseSkip(saved[skipBackName]) ?? defaultSkipBack;
     _skipForward = parseSkip(saved[skipForwardName]) ?? defaultSkipForward;
+    _speed = parseSpeed(saved[speedName]) ?? defaultSpeed;
     notifyListeners();
   }
 
@@ -54,6 +63,12 @@ class PlaybackSettings extends ChangeNotifier {
     if (seconds == null) return null;
     final skip = Duration(seconds: seconds);
     return skipChoices.contains(skip) ? skip : null;
+  }
+
+  /// A saved speed, or null if it is not one you can pick.
+  static double? parseSpeed(String? value) {
+    final speed = double.tryParse(value ?? '');
+    return speedChoices.contains(speed) ? speed : null;
   }
 
   // The setters apply the choice straight away, then save it. They throw if
@@ -69,5 +84,11 @@ class PlaybackSettings extends ChangeNotifier {
     _skipForward = time;
     notifyListeners();
     return SettingsStore.save(skipForwardName, '${time.inSeconds}');
+  }
+
+  Future<void> setSpeed(double speed) {
+    _speed = speed;
+    notifyListeners();
+    return SettingsStore.save(speedName, '$speed');
   }
 }

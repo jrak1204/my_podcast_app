@@ -6,9 +6,10 @@ import 'package:just_audio/just_audio.dart';
 import 'playback_settings.dart';
 import 'player_service.dart';
 import 'show_artwork.dart';
+import 'speed_button.dart';
 
 /// The full player, opened by tapping the mini bar: titles, a seek bar with
-/// elapsed and remaining time, skip back, play/pause and skip forward.
+/// elapsed and remaining time, skip back, play/pause, skip forward and speed.
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({super.key});
 
@@ -58,6 +59,8 @@ class PlayerScreen extends StatelessWidget {
                 _SeekBar(player: service.player),
                 const SizedBox(height: 16),
                 _Controls(service: service),
+                const SizedBox(height: 8),
+                const SpeedButton(),
               ],
             ),
           );
@@ -193,7 +196,7 @@ class _Controls extends StatelessWidget {
 }
 
 /// A circular arrow with the number of seconds inside. Material only has
-/// fixed 5/10/30 icons, and the times will become a user setting later.
+/// fixed 5/10/30 icons, and you can choose other times.
 class _SkipIcon extends StatelessWidget {
   const _SkipIcon({required this.seconds, this.forward = false});
 

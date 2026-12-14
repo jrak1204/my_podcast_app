@@ -62,6 +62,17 @@ class PlayerService extends ChangeNotifier {
   /// The saved position for an episode, if it has been started.
   PositionRecord? positionFor(String episodeId) => _positions[episodeId];
 
+  /// Plays at the speed you chose. The player keeps it for later episodes.
+  Future<void> _applySpeed() async {
+    final speed = PlaybackSettings.instance.speed;
+    if (player.speed == speed) return;
+    try {
+      await player.setSpeed(speed);
+    } catch (e) {
+      debugPrint('Could not change the speed: $e');
+    }
+  }
+
   Future<void> init() async {
     handler = await AudioService.init(
       builder: () => PodcastAudioHandler(player, beforeStop: _beforeStop),
@@ -72,6 +83,8 @@ class PlayerService extends ChangeNotifier {
         androidStopForegroundOnPause: true,
       ),
     );
+    PlaybackSettings.instance.addListener(_applySpeed);
+    await _applySpeed();
     try {
       for (final p in await PositionsStore.all()) {
         _positions[p.episodeId] = p;

@@ -14,6 +14,7 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
     // Every change in the player is passed on to Android.
     _player.playbackEventStream.listen((_) => _broadcast());
     _player.playingStream.listen((_) => _broadcast());
+    _player.speedStream.listen((_) => _broadcast());
   }
 
   final AudioPlayer _player;

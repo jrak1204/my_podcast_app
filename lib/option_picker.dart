@@ -42,3 +42,34 @@ Future<T?> pickOption<T>({
     ),
   );
 }
+
+/// Lets you pick an option and saves it with [save]. Says so if it could not
+/// be saved.
+Future<void> pickAndSave<T>({
+  required BuildContext context,
+  required String title,
+  required List<T> options,
+  required T current,
+  required String Function(T option) label,
+  required Future<void> Function(T picked) save,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final picked = await pickOption(
+    context: context,
+    title: title,
+    options: options,
+    current: current,
+    label: label,
+  );
+  if (picked == null) return;
+  try {
+    await save(picked);
+  } catch (e) {
+    debugPrint('Could not save a setting: $e');
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Could not save that setting')),
+      );
+  }
+}
