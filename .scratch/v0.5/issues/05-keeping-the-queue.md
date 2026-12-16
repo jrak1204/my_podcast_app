@@ -1,0 +1,14 @@
+# Keeping the queue
+
+Type: grilling
+Status: open
+
+## Question
+
+Does the queue survive closing the app, and what happens to a queued episode that can't play?
+
+## Options
+
+1. **(Recommended) Saved in the database (version 6), with everything needed to play each episode.** Title, show, artwork, audio address, release date, so a queued episode plays even when its feed can't load. If one can't play when its turn comes (for example offline and not downloaded), the queue moves on to the next one, with a short message, and keeps the one that failed.
+2. **Saved, but a failure stops playback.** Simpler, but one bad episode in a long queue stops your listening, for example in a car.
+3. **Not saved.** Closing the app empties the queue. Least work, but surprising.
