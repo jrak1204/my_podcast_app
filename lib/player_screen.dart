@@ -9,9 +9,10 @@ import 'show_artwork.dart';
 import 'sleep_button.dart';
 import 'sleep_timer.dart';
 import 'speed_button.dart';
+import 'up_next_screen.dart';
 
 /// The full player, opened by tapping the mini bar: titles, a seek bar with
-/// elapsed and remaining time, skip back, play/pause, skip forward, speed and sleep timer.
+/// elapsed and remaining time, skip back, play/pause, skip forward, speed, sleep timer and the queue.
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({super.key});
 
@@ -62,12 +63,19 @@ class PlayerScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 _Controls(service: service),
                 const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                // Wraps onto a second line if the screen is narrow.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
                   children: [
                     const SpeedButton(),
-                    const SizedBox(width: 16),
                     SleepButton(timer: SleepTimer.instance),
+                    TextButton.icon(
+                      icon: const Icon(Icons.queue_music),
+                      label: const Text('Up next'),
+                      onPressed: () =>
+                          Navigator.of(context).push(UpNextScreen.route()),
+                    ),
                   ],
                 ),
               ],

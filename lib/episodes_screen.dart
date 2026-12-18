@@ -6,6 +6,7 @@ import 'downloads_store.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
+import 'up_next.dart';
 
 /// One show's episodes: tap to play, button at the right to download.
 class EpisodesScreen extends StatefulWidget {
@@ -129,6 +130,57 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     await DownloadManager.instance.delete(episodeId);
   }
 
+  /// Long-press menu: put the episode in the queue.
+  Future<void> _showQueueActions(Episode episode) async {
+    final item = QueuedEpisode.from(
+      feedUrl: widget.feedUrl,
+      podcast: widget.podcast,
+      episode: episode,
+    );
+    // No audio, or it's playing now: nothing to queue.
+    if (item == null ||
+        PlayerService.instance.current?.episodeId == item.episodeId) {
+      return;
+    }
+    final place = await showModalBottomSheet<QueuePlace>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: Text(episode.title)),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.playlist_play),
+              title: const Text('Play next'),
+              onTap: () => Navigator.of(context).pop(QueuePlace.next),
+            ),
+            ListTile(
+              leading: const Icon(Icons.playlist_add),
+              title: const Text('Add to queue'),
+              onTap: () => Navigator.of(context).pop(QueuePlace.last),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (place == null || !mounted) return;
+    // Queued episodes are reached through their show, so queuing adds it.
+    if (_isMine != true && !await _addShow()) return;
+    try {
+      await UpNext.instance.add(item, place);
+    } catch (e) {
+      debugPrint('Could not save the queue: $e');
+      if (mounted) _showMessage('Could not save your queue');
+      return;
+    }
+    if (mounted) {
+      _showMessage(
+        place == QueuePlace.next ? 'Playing next' : 'Added to your queue',
+      );
+    }
+  }
+
   /// The button at the right of an episode row, showing its download state.
   Widget _downloadButton(Episode episode) {
     if (episode.contentUrl == null || episode.contentUrl!.isEmpty) {
@@ -235,6 +287,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
               selected: id == currentId,
               trailing: _downloadButton(episode),
               onTap: () => _play(episode),
+              onLongPress: () => _showQueueActions(episode),
             );
           },
         );

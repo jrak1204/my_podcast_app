@@ -10,10 +10,11 @@ import 'package:sqflite/sqflite.dart';
 ///   3 (0.3): shows
 ///   4 (0.4): settings
 ///   5 (0.4): release date on downloads
+///   6 (0.5): queue
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 5;
+  static const version = 6;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -88,6 +89,21 @@ class AppDatabase {
       await db.execute(
         'ALTER TABLE downloads ADD COLUMN published_at INTEGER',
       );
+    }
+    if (from < 6 && to >= 6) {
+      await db.execute('''
+        CREATE TABLE queue (
+          episode_id    TEXT PRIMARY KEY,
+          feed_url      TEXT NOT NULL,
+          show_title    TEXT NOT NULL,
+          artwork_url   TEXT,
+          episode_title TEXT NOT NULL,
+          guid          TEXT NOT NULL,
+          audio_url     TEXT NOT NULL,
+          published_at  INTEGER,
+          place         INTEGER NOT NULL
+        )
+      ''');
     }
   }
 }
