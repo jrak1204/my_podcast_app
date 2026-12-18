@@ -38,13 +38,21 @@ None.
   4. Otherwise nothing: playback stops with the replay button, as today.
 - Queued episodes play even if marked "Played" (you picked them), from the start if played, otherwise where you stopped.
 - The list you were playing from is remembered only while the app is open. After a restart, playback stops when the queue is empty.
-- If a queued episode can't be played (for example offline and not downloaded), a short message names it, it stays in the queue, and the next queued one is tried. If none can be played, the episode that ended is loaded again, ready to replay, as in 0.4.
+- If the next episode can't be played, playback stops. Nothing is skipped. An error you have to dismiss (OK) names the episode and the likely reason, so you can fix it:
+  - Offline and not downloaded: "You're offline and this episode isn't downloaded. Connect to the internet, or download it first."
+  - Anything else: "Its audio couldn't be loaded. Try again later."
+- The same applies to the next episode down a show's list (replacing 0.4's short message).
+- A queued episode that failed stays at the front of the queue. The episode that ended is loaded again, ready to replay, as in 0.4.
+- If the screen is off or the app is in the background, the error is waiting when you open the app.
 - As in 0.4, Android never sees a stop between two episodes, so this works with the screen off.
 
 ## Changes elsewhere
 - Removing a show also removes its episodes from the queue.
 - Deleting a download leaves the episode in the queue: it then streams.
 - The notification keeps back, play/pause and forward.
+
+## Changed after the tickets (John, 2026-12-18)
+- An episode that can't be played stops playback with an error you dismiss, instead of being skipped, so you can fix the cause (such as downloading it).
 
 ## Assumptions (not separate tickets)
 - One queue. No playlists.
@@ -56,7 +64,7 @@ None.
 
 ## Build slices
 1. `queue` table (database version 6) with on-device tests; "Play next" and "Add to queue" on long-press; the Up next screen listing the queue, with swipe to remove.
-2. Playing from the queue: when an episode ends, leaving the queue when it starts, tapping on Up next, carrying on down the list afterwards, and moving past episodes that can't be played.
+2. Playing from the queue: when an episode ends, leaving the queue when it starts, tapping on Up next, carrying on down the list afterwards, and stopping with an error when the next episode can't be played.
 3. Reorder by dragging, "Clear", the Home icon with its count, removing a show's queued episodes; then run the definition of done.
 
 ## Definition of done
@@ -67,7 +75,7 @@ On the emulator:
 4. When the queue is empty, playback carries on down the list you were playing from, at the episode after the one you left. With "Play next episode" off, it stops instead.
 5. With "End of episode" set, playback stops at the end and the queue is unchanged.
 6. Reorder by dragging, swipe one away, then restart the app: the queue is as you left it.
-7. Offline, with a downloaded and a not-downloaded episode queued: the downloaded one plays; the other is skipped with a message and stays queued.
+7. Offline, with a downloaded and then a not-downloaded episode queued: the downloaded one plays; at its end playback stops with the offline error, which stays until you press OK, also when it happened with the screen off. The failed episode is still first in the queue. The same happens for the next episode down a show's list.
 8. Remove a show: its episodes leave the queue. Delete a queued episode's download: it stays queued and streams.
 9. Regression: downloads, offline play, skip times, speed, sleep timer and the end-of-episode buttons still work.
 

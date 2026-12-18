@@ -16,3 +16,7 @@ Does the queue survive closing the app, and what happens to a queued episode tha
 ## Answer
 
 Option 1: saved in the database (version 6); an episode that can't play is skipped with a message and stays queued. (Accepted by John, 2026-12-18.)
+
+## Changed (2026-12-18)
+
+John: an episode that can't play must not be skipped. Playback stops, and an error you have to dismiss says why, so you can fix it (for example download it). This also replaces the short message for the next episode down a show's list.
