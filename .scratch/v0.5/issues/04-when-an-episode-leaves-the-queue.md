@@ -1,7 +1,7 @@
 # When an episode leaves the queue
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ When does a queued episode drop out of the queue?
 
 - Removing a show removes its episodes from the queue.
 - Deleting a download doesn't: a queued episode then streams.
+
+## Answer
+
+Option 1: an episode leaves the queue when it starts playing. (Accepted by John, 2026-12-18.)

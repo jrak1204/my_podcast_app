@@ -1,7 +1,7 @@
 # Seeing and changing the queue
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -17,3 +17,7 @@ Where do you see the queue, and how do you change it?
 
 - Empty queue: the screen says how to add episodes.
 - The badge on the Home icon shows how many are queued.
+
+## Answer
+
+Option 1: an Up next screen, opened from the full player and from Home. (Accepted by John, 2026-12-18.)

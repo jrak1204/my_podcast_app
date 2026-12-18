@@ -18,17 +18,17 @@ A spec for version 0.5 of the podcast app: line up episodes yourself, from any s
 
 ## Decisions so far
 
-_None yet._
+- [Adding to the queue](issues/01-adding-to-the-queue.md): long-press for "Play next" and "Add to queue".
+- [Queue and the episode list](issues/02-queue-and-the-episode-list.md): queue first, then carry on down the list you were playing from.
+- [Seeing and changing the queue](issues/03-seeing-and-changing-the-queue.md): an Up next screen, from the full player and Home.
+- [When an episode leaves the queue](issues/04-when-an-episode-leaves-the-queue.md): when it starts playing.
+- [Keeping the queue](issues/05-keeping-the-queue.md): saved (database version 6); one that can't play is skipped and stays.
+- [Skip to next](issues/06-skip-to-next.md): not in 0.5.
+- [Write the 0.5 spec](issues/07-write-the-v0.5-spec.md): written up in [spec.md](spec.md).
 
-## Open tickets
+## Not yet specified
 
-- [Adding to the queue](issues/01-adding-to-the-queue.md)
-- [Queue and the episode list](issues/02-queue-and-the-episode-list.md)
-- [Seeing and changing the queue](issues/03-seeing-and-changing-the-queue.md)
-- [When an episode leaves the queue](issues/04-when-an-episode-leaves-the-queue.md)
-- [Keeping the queue](issues/05-keeping-the-queue.md)
-- [Skip to next](issues/06-skip-to-next.md)
-- [Write the 0.5 spec](issues/07-write-the-v0.5-spec.md) (blocked by all of the above)
+_Nothing left: the way is clear._
 
 ## Out of scope
 

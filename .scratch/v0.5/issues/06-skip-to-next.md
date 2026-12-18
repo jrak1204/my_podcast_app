@@ -1,7 +1,7 @@
 # Skip to next
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -15,3 +15,7 @@ Do you get a button to jump to what comes next?
 ## Notes
 
 - Option 2 can be added later without changing anything else.
+
+## Answer
+
+Option 1: no skip-to-next button in 0.5. (Accepted by John, 2026-12-18.)

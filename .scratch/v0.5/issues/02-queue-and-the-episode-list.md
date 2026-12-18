@@ -1,7 +1,7 @@
 # Queue and the episode list
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -17,3 +17,7 @@ When an episode ends, how does the queue fit with "Play next episode" (the next 
 
 - The sleep timer's "End of episode" still stops after the current episode, queue or not.
 - Tapping an episode to play it doesn't touch the queue: it plays now, and the queue waits.
+
+## Answer
+
+Option 1: queue first, then carry on down the list you were playing from. (Accepted by John, 2026-12-18.)

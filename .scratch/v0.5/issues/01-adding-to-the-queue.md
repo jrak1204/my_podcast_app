@@ -1,7 +1,7 @@
 # Adding to the queue
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -18,3 +18,7 @@ How do you put an episode in the queue?
 - A short message confirms it ("Added to your queue").
 - An episode already in the queue moves instead of appearing twice.
 - Episodes from shows you haven't added can be queued too, like downloading them, which also adds the show.
+
+## Answer
+
+Option 1: long-press for "Play next" and "Add to queue". (Accepted by John, 2026-12-18.)
