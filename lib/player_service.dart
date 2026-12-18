@@ -7,10 +7,12 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'audio_handler.dart';
 import 'download_manager.dart';
+import 'network.dart';
 import 'next_episode.dart';
 import 'playback_settings.dart';
 import 'positions_store.dart';
 import 'sleep_timer.dart';
+import 'up_next.dart';
 
 /// What is loaded in the player right now.
 class NowPlaying {
@@ -53,15 +55,22 @@ class PlayerService extends ChangeNotifier {
   /// Links the player to the notification and lock screen. Started in main().
   late final PodcastAudioHandler handler;
 
-  /// Called with a short message when the next episode can't be played. Set
-  /// in main().
-  void Function(String message)? onProblem;
+  /// Called when the episode that should follow can't be played, with its
+  /// title and why. Playback has stopped. Set in main().
+  void Function(String title, String reason)? onNextFailed;
 
   NowPlaying? _current;
 
-  // The list the loaded episode came from, to find the next one.
+  // The loaded episode and its show, to load it again if the next one fails.
   Podcast? _podcast;
   Episode? _episode;
+
+  // The list you were last playing from (a show's episodes), and the last
+  // episode you played from it. When the queue is empty, playback carries on
+  // after that one. Kept only while the app is open.
+  Podcast? _list;
+  String? _listFeedUrl;
+  String? _listAnchorId;
 
   /// Counts loads and stops, so a load can tell that something newer has
   /// replaced it.
@@ -143,31 +152,55 @@ class PlayerService extends ChangeNotifier {
   bool _onEnded() {
     final saved = _savePosition(completed: true);
     if (SleepTimer.instance.episodeEnded()) return false;
-    final next = _nextEpisode();
+    final next = _whatFollows();
     if (next == null) return false;
     unawaited(_playNext(next, after: saved));
     return true;
   }
 
-  /// What should play by itself after the loaded episode, if anything.
-  Episode? _nextEpisode() {
-    final current = _current;
-    final podcast = _podcast;
+  /// What should play by itself after the loaded episode, if anything: the
+  /// first queued episode, otherwise the next one down the list you were
+  /// playing from (if "Play next episode" is on).
+  _Next? _whatFollows() {
     // Not playing: the seek bar was dragged to the end while paused.
-    if (current == null || podcast == null || !player.playing) return null;
-    if (!PlaybackSettings.instance.playNext) return null;
-    return nextEpisode(
-      podcast.episodes,
-      feedUrl: current.feedUrl,
-      currentId: current.episodeId,
+    if (_current == null || !player.playing) return null;
+    final queued = UpNext.instance.items.firstOrNull;
+    if (queued != null) {
+      return _Next(
+        feedUrl: queued.feedUrl,
+        podcast: queued.podcast,
+        episode: queued.episode,
+        fromList: false,
+      );
+    }
+    final list = _list;
+    final feedUrl = _listFeedUrl;
+    final anchor = _listAnchorId;
+    if (!PlaybackSettings.instance.playNext ||
+        list == null ||
+        feedUrl == null ||
+        anchor == null) {
+      return null;
+    }
+    final episode = nextEpisode(
+      list.episodes,
+      feedUrl: feedUrl,
+      currentId: anchor,
       isPlayed: (id) => _positions[id]?.finished ?? false,
+    );
+    if (episode == null) return null;
+    return _Next(
+      feedUrl: feedUrl,
+      podcast: list,
+      episode: episode,
+      fromList: true,
     );
   }
 
-  Future<void> _playNext(Episode next, {required Future<void> after}) async {
+  Future<void> _playNext(_Next next, {required Future<void> after}) async {
     final ended = _current!;
     final endedEpisode = _episode!;
-    final podcast = _podcast!;
+    final endedPodcast = _podcast!;
     final request = _request;
     await after;
     // Something else was started or stopped in the meantime.
@@ -175,22 +208,41 @@ class PlayerService extends ChangeNotifier {
     try {
       // The player is still set to "playing", so it starts once loaded,
       // unless you pause in the meantime.
-      await _load(feedUrl: ended.feedUrl, podcast: podcast, episode: next);
+      await _load(
+        feedUrl: next.feedUrl,
+        podcast: next.podcast,
+        episode: next.episode,
+        fromList: next.fromList,
+      );
     } catch (e) {
       debugPrint('Could not play the next episode: $e');
-      onProblem?.call('Could not play the next episode');
-      // Put the one that ended back, ready to play again.
+      // Stop here: nothing is skipped, so you can fix the cause.
       await player.pause();
+      final id = DownloadManager.episodeIdFor(next.feedUrl, next.episode);
+      onNextFailed?.call(next.episode.title, await _whyNotPlayable(id));
+      // Put the one that ended back, ready to play again.
       try {
         await _load(
           feedUrl: ended.feedUrl,
-          podcast: podcast,
+          podcast: endedPodcast,
           episode: endedEpisode,
+          fromList: false,
         );
       } catch (e) {
         debugPrint('Could not reload the episode that ended: $e');
       }
     }
+  }
+
+  /// The likely reason an episode couldn't be loaded.
+  Future<String> _whyNotPlayable(String episodeId) async {
+    final downloaded =
+        await DownloadManager.instance.localFileFor(episodeId) != null;
+    if (!downloaded && !await hasNetwork()) {
+      return "You're offline and this episode isn't downloaded. Connect to "
+          'the internet, or download it first.';
+    }
+    return "Its audio couldn't be loaded. Try again later.";
   }
 
   /// Saves the position, then forgets the episode before the player stops.
@@ -236,16 +288,33 @@ class PlayerService extends ChangeNotifier {
       feedUrl: feedUrl,
       podcast: podcast,
       episode: episode,
+      fromList: true,
+    );
+    if (loaded) unawaited(player.play());
+  }
+
+  /// Plays a queued episode now. It leaves the queue once it has loaded.
+  /// Throws if it can't be played; it then stays in the queue.
+  Future<void> playQueued(QueuedEpisode item) async {
+    final loaded = await _load(
+      feedUrl: item.feedUrl,
+      podcast: item.podcast,
+      episode: item.episode,
+      fromList: false,
     );
     if (loaded) unawaited(player.play());
   }
 
   /// Loads [episode] at the position where it should start. Returns false if
   /// something newer replaced it while loading. Throws if it can't be loaded.
+  ///
+  /// [fromList]: started from a show's episode list, which then becomes the
+  /// list to carry on down when the queue is empty.
   Future<bool> _load({
     required String feedUrl,
     required Podcast podcast,
     required Episode episode,
+    required bool fromList,
   }) async {
     final url = episode.contentUrl;
     if (url == null || url.isEmpty) {
@@ -303,6 +372,19 @@ class PlayerService extends ChangeNotifier {
         mediaItem = mediaItem.copyWith(duration: length);
         handler.setNowPlaying(mediaItem);
       }
+      if (fromList) {
+        _list = podcast;
+        _listFeedUrl = feedUrl;
+        _listAnchorId = id;
+      }
+      // Started, so it leaves the queue (however it was started).
+      if (UpNext.instance.items.any((q) => q.episodeId == id)) {
+        unawaited(
+          UpNext.instance.remove(id).catchError((Object e) {
+            debugPrint('Could not save the queue: $e');
+          }),
+        );
+      }
       return true;
     } catch (e) {
       // Interrupted by something newer, which is in charge now.
@@ -340,4 +422,19 @@ class PlayerService extends ChangeNotifier {
     final uri = Uri.tryParse(image);
     return (uri != null && uri.hasScheme) ? uri : null;
   }
+}
+
+/// An episode to play next, and where it came from.
+class _Next {
+  const _Next({
+    required this.feedUrl,
+    required this.podcast,
+    required this.episode,
+    required this.fromList,
+  });
+
+  final String feedUrl;
+  final Podcast podcast;
+  final Episode episode;
+  final bool fromList;
 }

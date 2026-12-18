@@ -26,6 +26,20 @@ class UpNextScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _play(BuildContext context, QueuedEpisode item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await PlayerService.instance.playQueued(item);
+    } catch (e) {
+      debugPrint('Playback failed: $e');
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not play that episode')),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -67,6 +81,7 @@ class UpNextScreen extends StatelessWidget {
                         ? item.showTitle
                         : '${item.showTitle} · $progress',
                   ),
+                  onTap: () => _play(context, item),
                 ),
               );
             },

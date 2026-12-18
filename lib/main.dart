@@ -10,6 +10,9 @@ import 'up_next.dart';
 /// message on whichever screen is open.
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+/// Lets code outside a screen show a dialog over whichever screen is open.
+final navigatorKey = GlobalKey<NavigatorState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PlaybackSettings.instance.load();
@@ -27,7 +30,7 @@ Future<void> main() async {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  PlayerService.instance.onProblem = showMessage;
+  PlayerService.instance.onNextFailed = showNextFailed;
   DownloadManager.instance.onFailure = showMessage;
   try {
     await DownloadManager.instance.init();
@@ -45,8 +48,30 @@ class PodcastApp extends StatelessWidget {
     return MaterialApp(
       title: 'Podcast App',
       scaffoldMessengerKey: messengerKey,
+      navigatorKey: navigatorKey,
       theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),
       home: const HomeScreen(),
     );
   }
+}
+
+/// Playback stopped because the next episode couldn't be played. Stays until
+/// you press OK, also if it happened with the screen off.
+void showNextFailed(String title, String reason) {
+  final context = navigatorKey.currentContext;
+  if (context == null) return;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: const Text("Couldn't play the next episode"),
+      content: Text('$title\n\n$reason'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
 }
