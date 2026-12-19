@@ -58,4 +58,12 @@ void main() {
     expect(queued?.episodeId, 'u|g');
     expect(queued?.episode.contentUrl, 'https://example.test/a.mp3');
   });
+
+  test('dragging moves an episode up or down the queue', () {
+    final q = [item('a'), item('b'), item('c'), item('d')];
+    expect(ids(movedIn(q, 0, 2)), ['b', 'c', 'a', 'd']);
+    expect(ids(movedIn(q, 0, 3)), ['b', 'c', 'd', 'a']);
+    expect(ids(movedIn(q, 3, 0)), ['d', 'a', 'b', 'c']);
+    expect(ids(movedIn(q, 2, 1)), ['a', 'c', 'b', 'd']);
+  });
 }

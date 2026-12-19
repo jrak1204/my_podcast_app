@@ -26,6 +26,46 @@ class UpNextScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _save(
+    BuildContext context,
+    Future<void> Function() change,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await change();
+    } catch (e) {
+      debugPrint('Could not save the queue: $e');
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Could not save your queue')),
+        );
+    }
+  }
+
+  Future<void> _confirmClear(BuildContext context) async {
+    final clear = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear your queue?'),
+        content: const Text('All the episodes in Up next will be taken out.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (clear == true && context.mounted) {
+      await _save(context, UpNext.instance.clear);
+    }
+  }
+
   Future<void> _play(BuildContext context, QueuedEpisode item) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -43,7 +83,20 @@ class UpNextScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Up next')),
+      appBar: AppBar(
+        title: const Text('Up next'),
+        actions: [
+          ListenableBuilder(
+            listenable: UpNext.instance,
+            builder: (context, _) => UpNext.instance.items.isEmpty
+                ? const SizedBox.shrink()
+                : TextButton(
+                    onPressed: () => _confirmClear(context),
+                    child: const Text('Clear'),
+                  ),
+          ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: Listenable.merge([UpNext.instance, PlayerService.instance]),
         builder: (context, _) {
@@ -59,9 +112,13 @@ class UpNextScreen extends StatelessWidget {
               ),
             );
           }
-          return ListView.separated(
+          // Drag by the handle only, so dragging and swiping an episode
+          // away don't get in each other's way.
+          return ReorderableListView.builder(
+            buildDefaultDragHandles: false,
             itemCount: items.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            onReorderItem: (from, to) =>
+                _save(context, () => UpNext.instance.move(from, to)),
             itemBuilder: (context, index) {
               final item = items[index];
               final progress = PlayerService.instance
@@ -80,6 +137,13 @@ class UpNextScreen extends StatelessWidget {
                     progress == null
                         ? item.showTitle
                         : '${item.showTitle} · $progress',
+                  ),
+                  trailing: ReorderableDragStartListener(
+                    index: index,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.drag_handle),
+                    ),
                   ),
                   onTap: () => _play(context, item),
                 ),

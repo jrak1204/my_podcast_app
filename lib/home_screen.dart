@@ -10,6 +10,8 @@ import 'remove_show.dart';
 import 'settings_screen.dart';
 import 'show_artwork.dart';
 import 'shows_store.dart';
+import 'up_next.dart';
+import 'up_next_screen.dart';
 
 /// Your shows, A to Z.
 class HomeScreen extends StatefulWidget {
@@ -145,6 +147,22 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('Podcasts'),
         actions: [
+          ListenableBuilder(
+            listenable: UpNext.instance,
+            builder: (context, _) {
+              final count = UpNext.instance.items.length;
+              return IconButton(
+                tooltip: 'Up next',
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  label: Text('$count'),
+                  child: const Icon(Icons.queue_music),
+                ),
+                onPressed: () =>
+                    Navigator.of(context).push(UpNextScreen.route()),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),

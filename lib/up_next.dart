@@ -133,6 +133,14 @@ List<QueuedEpisode> placedIn(
   return place == QueuePlace.next ? [item, ...rest] : [...rest, item];
 }
 
+/// [queue] with the episode at [from] moved so that it ends up at [to].
+List<QueuedEpisode> movedIn(List<QueuedEpisode> queue, int from, int to) {
+  final items = [...queue];
+  final item = items.removeAt(from);
+  items.insert(to, item);
+  return items;
+}
+
 /// The up next queue: the episodes you lined up, in order. Read once in
 /// main(); every change is shown at once, then saved.
 class UpNext extends ChangeNotifier {
@@ -158,6 +166,21 @@ class UpNext extends ChangeNotifier {
     for (final q in _items)
       if (q.episodeId != episodeId) q,
   ]);
+
+  /// Moves an episode to a new place; see [movedIn].
+  Future<void> move(int from, int to) => _change(movedIn(_items, from, to));
+
+  /// Empties the queue.
+  Future<void> clear() => _change(const []);
+
+  /// Takes out every episode of a show (when the show is removed).
+  Future<void> removeShow(String feedUrl) {
+    if (!_items.any((q) => q.feedUrl == feedUrl)) return Future.value();
+    return _change([
+      for (final q in _items)
+        if (q.feedUrl != feedUrl) q,
+    ]);
+  }
 
   Future<void> _change(List<QueuedEpisode> items) {
     _items = List.unmodifiable(items);

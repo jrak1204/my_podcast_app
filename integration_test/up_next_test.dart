@@ -50,4 +50,30 @@ void main() {
     await upNext.load();
     expect(upNext.items.map((q) => q.guid), ['b']);
   });
+
+  test('reorder, removing a show and clearing are saved', () async {
+    QueuedEpisode other(String id) => QueuedEpisode(
+      episodeId: 'https://example.test/other|$id',
+      feedUrl: 'https://example.test/other',
+      showTitle: 'Other',
+      episodeTitle: 'Other $id',
+      guid: id,
+      audioUrl: 'https://example.test/o$id.mp3',
+    );
+    await upNext.load();
+    await upNext.add(item('a'), QueuePlace.last);
+    await upNext.add(other('x'), QueuePlace.last);
+    await upNext.add(item('b'), QueuePlace.last);
+    await upNext.move(2, 0);
+    await upNext.load();
+    expect(upNext.items.map((q) => q.guid), ['b', 'a', 'x']);
+
+    await upNext.removeShow('https://example.test/feed');
+    await upNext.load();
+    expect(upNext.items.map((q) => q.guid), ['x']);
+
+    await upNext.clear();
+    await upNext.load();
+    expect(upNext.items, isEmpty);
+  });
 }
