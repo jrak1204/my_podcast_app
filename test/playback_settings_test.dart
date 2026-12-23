@@ -44,7 +44,7 @@ void main() {
     await tester.tap(find.text('Play next episode'));
     await tester.pumpAndSettle();
     expect(PlaybackSettings.instance.playNext, isFalse);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
   });
 
   testWidgets('picking a skip time shows and applies it', (tester) async {

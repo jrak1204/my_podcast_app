@@ -3,6 +3,7 @@
 // Note: this reinstalls the app, which wipes its data.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:podcast_app/download_settings.dart';
 import 'package:podcast_app/playback_settings.dart';
 import 'package:podcast_app/settings_store.dart';
 
@@ -16,6 +17,8 @@ void main() {
     await SettingsStore.delete(PlaybackSettings.skipForwardName);
     await SettingsStore.delete(PlaybackSettings.speedName);
     await SettingsStore.delete(PlaybackSettings.playNextName);
+    await SettingsStore.delete(DownloadSettings.mobileDataName);
+    await SettingsStore.delete(DownloadSettings.deletePlayedName);
   }
 
   // Before as well: the app may already have saved choices.
@@ -47,6 +50,18 @@ void main() {
     expect(settings.skipForward, const Duration(seconds: 45));
     expect(settings.speed, 1.75);
     expect(settings.playNext, isFalse);
+  });
+
+  test('download choices default, save and read back', () async {
+    final downloads = DownloadSettings.instance;
+    await downloads.load();
+    expect(downloads.mobileData, isFalse);
+    expect(downloads.deletePlayed, isTrue);
+    await downloads.setMobileData(true);
+    await downloads.setDeletePlayed(false);
+    await downloads.load();
+    expect(downloads.mobileData, isTrue);
+    expect(downloads.deletePlayed, isFalse);
   });
 
   test('a damaged value falls back to its default', () async {

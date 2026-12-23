@@ -70,6 +70,39 @@ void main() {
     expect((await testShows()).length, 15);
   });
 
+  test(
+    'a show starts at 5 episodes, oldest first, and keeps its choice',
+    () async {
+      const url = '${prefix}a';
+      await ShowsStore.save(const Show(feedUrl: url, title: 'A'));
+      var found = await ShowsStore.find(url);
+      expect(found?.autoDownload, 5);
+      expect(found?.autoDownloadOrder, AutoDownloadOrder.oldestFirst);
+      expect(found?.autoDownloadLabel, '5 episodes, oldest first');
+
+      await ShowsStore.setAutoDownload(
+        url,
+        count: 10,
+        order: AutoDownloadOrder.newestFirst,
+      );
+      // Saving the show again (as opening it does) keeps the choice.
+      await ShowsStore.save(const Show(feedUrl: url, title: 'A2'));
+      await ShowsStore.refresh(const Show(feedUrl: url, title: 'A3'));
+      found = await ShowsStore.find(url);
+      expect(found?.title, 'A3');
+      expect(found?.autoDownload, 10);
+      expect(found?.autoDownloadOrder, AutoDownloadOrder.newestFirst);
+      expect(found?.autoDownloadLabel, '10 episodes, newest first');
+
+      await ShowsStore.setAutoDownload(
+        url,
+        count: 0,
+        order: AutoDownloadOrder.newestFirst,
+      );
+      expect((await ShowsStore.find(url))?.autoDownloadLabel, 'Off');
+    },
+  );
+
   test('tells listeners when shows change', () async {
     var calls = 0;
     void listener() => calls++;

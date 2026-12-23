@@ -4,14 +4,50 @@ import 'package:sqflite/sqflite.dart';
 
 import 'app_database.dart';
 
+/// Which end of a show's episodes auto-download starts from.
+enum AutoDownloadOrder {
+  oldestFirst('oldest', 'Oldest first'),
+  newestFirst('newest', 'Newest first');
+
+  const AutoDownloadOrder(this.saved, this.label);
+
+  /// How it is written in the database.
+  final String saved;
+  final String label;
+
+  /// The saved order, or oldest first if it isn't one we know.
+  static AutoDownloadOrder parse(Object? value) => values.firstWhere(
+    (order) => order.saved == value,
+    orElse: () => oldestFirst,
+  );
+}
+
 /// A podcast you are subscribed to.
 class Show {
-  const Show({required this.feedUrl, required this.title, this.artworkUrl});
+  const Show({
+    required this.feedUrl,
+    required this.title,
+    this.artworkUrl,
+    this.autoDownload = defaultAutoDownload,
+    this.autoDownloadOrder = AutoDownloadOrder.oldestFirst,
+  });
+
+  /// The numbers of episodes you can choose to keep downloaded; 0 is Off.
+  static const autoDownloadChoices = [0, 1, 3, 5, 10];
+  static const defaultAutoDownload = 5;
 
   /// Identifies the show; downloads use the same address.
   final String feedUrl;
   final String title;
   final String? artworkUrl;
+
+  /// How many unplayed episodes to keep downloaded; 0 means Off.
+  final int autoDownload;
+  final AutoDownloadOrder autoDownloadOrder;
+
+  /// Such as "5 episodes, oldest first", or "Off".
+  String get autoDownloadLabel =>
+      autoDownloadSummary(autoDownload, autoDownloadOrder);
 
   factory Show.fromPodcast(Podcast podcast, String feedUrl) => Show(
     feedUrl: feedUrl,
@@ -23,8 +59,28 @@ class Show {
     feedUrl: row['feed_url'] as String,
     title: row['title'] as String,
     artworkUrl: row['artwork_url'] as String?,
+    autoDownload: parseAutoDownload(row['auto_download']),
+    autoDownloadOrder: AutoDownloadOrder.parse(row['auto_download_order']),
   );
+
+  /// A saved number of episodes, or the default if it isn't one you can pick.
+  static int parseAutoDownload(Object? value) =>
+      value is int && autoDownloadChoices.contains(value)
+      ? value
+      : defaultAutoDownload;
 }
+
+/// "Off", "1 episode" or "5 episodes".
+String autoDownloadCount(int count) => switch (count) {
+  0 => 'Off',
+  1 => '1 episode',
+  _ => '$count episodes',
+};
+
+/// Such as "5 episodes, oldest first", or "Off".
+String autoDownloadSummary(int count, AutoDownloadOrder order) => count == 0
+    ? 'Off'
+    : '${autoDownloadCount(count)}, ${order.label.toLowerCase()}';
 
 /// The `shows` table: one row per show you are subscribed to.
 class ShowsStore {
@@ -91,6 +147,22 @@ class ShowsStore {
       whereArgs: [show.feedUrl],
     );
     return updated > 0;
+  }
+
+  /// Saves how many episodes of a show to keep downloaded, and in which order.
+  static Future<void> setAutoDownload(
+    String feedUrl, {
+    required int count,
+    required AutoDownloadOrder order,
+  }) async {
+    final db = await AppDatabase.open();
+    await db.update(
+      _table,
+      {'auto_download': count, 'auto_download_order': order.saved},
+      where: 'feed_url = ?',
+      whereArgs: [feedUrl],
+    );
+    _changes.value++;
   }
 
   static Future<void> delete(String feedUrl) async {

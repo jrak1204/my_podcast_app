@@ -11,10 +11,11 @@ import 'package:sqflite/sqflite.dart';
 ///   4 (0.4): settings
 ///   5 (0.4): release date on downloads
 ///   6 (0.5): queue
+///   7 (0.6): auto-download setting on shows
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 6;
+  static const version = 7;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -86,9 +87,7 @@ class AppDatabase {
       ''');
     }
     if (from < 5 && to >= 5) {
-      await db.execute(
-        'ALTER TABLE downloads ADD COLUMN published_at INTEGER',
-      );
+      await db.execute('ALTER TABLE downloads ADD COLUMN published_at INTEGER');
     }
     if (from < 6 && to >= 6) {
       await db.execute('''
@@ -104,6 +103,16 @@ class AppDatabase {
           place         INTEGER NOT NULL
         )
       ''');
+    }
+    if (from < 7 && to >= 7) {
+      // Every show, old or new, starts at 5 episodes, oldest first.
+      await db.execute(
+        'ALTER TABLE shows ADD COLUMN auto_download INTEGER NOT NULL DEFAULT 5',
+      );
+      await db.execute(
+        "ALTER TABLE shows ADD COLUMN auto_download_order TEXT NOT NULL "
+        "DEFAULT 'oldest'",
+      );
     }
   }
 }
