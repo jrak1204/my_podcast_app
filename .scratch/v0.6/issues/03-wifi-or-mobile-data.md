@@ -1,7 +1,7 @@
 # Wi-Fi or mobile data
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Can auto-downloads use mobile data?
 ## Notes
 
 - `background_downloader` can hold a download until Wi-Fi (`requiresWiFi`), so no new package.
+
+## Answer
+
+Option 1: Wi-Fi only, with a Settings switch for mobile data, off by default. (John kept it, 2026-12-22.)

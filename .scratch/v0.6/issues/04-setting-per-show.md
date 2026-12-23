@@ -1,7 +1,7 @@
 # Where you change it per show
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -18,3 +18,7 @@ Where do you set how many episodes a show keeps downloaded, and what are the cho
 - Starting every show at 5 means the first check after updating downloads up to about 30 episodes (roughly 2 GB) across the 6 shows, on Wi-Fi.
 - The number is saved per show (a new column on the `shows` table, database version 7).
 - Removing a show already removes its downloads; its setting goes with it.
+
+## Answer
+
+Option 1: an Auto-download section in Settings listing every show, Off, 1, 3, 5 or 10, every show starting at 5. The order from ticket 01 is set there too. (John kept it, 2026-12-22.)

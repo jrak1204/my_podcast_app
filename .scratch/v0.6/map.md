@@ -19,17 +19,17 @@ A spec for version 0.6 of the podcast app: each show keeps the next few episodes
 
 ## Decisions so far
 
-_None yet. Open tickets: 01 to 06 in `issues/`._
+- [Which episodes](issues/01-which-episodes.md): the next 5 unplayed in release order, oldest first by default, changeable (John).
+- [When the app checks](issues/02-when-the-app-checks.md): while the app is open.
+- [Wi-Fi or mobile data](issues/03-wifi-or-mobile-data.md): Wi-Fi only, with a switch for mobile data.
+- [Setting per show](issues/04-setting-per-show.md): an Auto-download section in Settings, every show starting at 5.
+- [Played downloads](issues/05-played-downloads.md): a setting, on by default, deleting any played download (John).
+- [When it fails](issues/06-when-it-fails.md): no pop-up, retried at the next check.
+- [Write the 0.6 spec](issues/07-write-the-v0.6-spec.md): written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [01 Which episodes are "the next 5"](issues/01-which-episodes.md)
-- [02 When the app checks](issues/02-when-the-app-checks.md)
-- [03 Wi-Fi or mobile data](issues/03-wifi-or-mobile-data.md)
-- [04 Where you change it per show](issues/04-setting-per-show.md)
-- [05 Played downloads](issues/05-played-downloads.md)
-- [06 When an auto-download fails](issues/06-when-it-fails.md)
-- [07 Write the 0.6 spec](issues/07-write-the-v0.6-spec.md), blocked by 01 to 06
+_Nothing left: the way is clear._
 
 ## Out of scope
 

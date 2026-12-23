@@ -1,7 +1,7 @@
 # When the app checks
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -17,3 +17,7 @@ When does the app look at each show and start any missing downloads?
 
 - Checking a show means loading its feed, so the start-up check loads every show's feed. It runs after Home appears, so start-up isn't slower.
 - Offline, the check does nothing and tries again next time.
+
+## Answer
+
+Option 1: while the app is open. (John kept it, 2026-12-22.)

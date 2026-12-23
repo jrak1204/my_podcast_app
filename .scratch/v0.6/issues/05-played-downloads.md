@@ -1,7 +1,7 @@
 # Played downloads
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -18,3 +18,7 @@ What happens to an auto-downloaded episode once you've played it?
 - "Finished" is the same as today's Played mark.
 - The episode being played is never deleted mid-play; deletion happens when it ends.
 - Each download records whether the app started it (a new column on `downloads`, in the same database version 7).
+
+## Answer
+
+Changed by John (2026-12-22): a setting, "Delete played downloads", on by default. When on, any download is deleted once you finish it, whoever started it. When off, played downloads stay.
