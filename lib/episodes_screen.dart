@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
 
+import 'auto_download.dart';
 import 'download_manager.dart';
 import 'downloads_store.dart';
 import 'mini_player.dart';
@@ -49,7 +52,17 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     try {
       final show = await ShowsStore.find(widget.feedUrl);
       if (!mounted) return;
+      final wasMine = _isMine;
       setState(() => _isMine = show != null);
+      // Opening one of your shows, or just adding it: top up its downloads.
+      if (show != null && wasMine != true) {
+        unawaited(
+          AutoDownloader.instance.check(
+            widget.feedUrl,
+            podcast: widget.podcast,
+          ),
+        );
+      }
     } catch (e) {
       debugPrint('Could not look up this show: $e');
     }
@@ -278,8 +291,9 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
           itemBuilder: (context, index) {
             final episode = episodes[index];
             final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
-            final progress =
-                PlayerService.instance.positionFor(id)?.progressLabel;
+            final progress = PlayerService.instance
+                .positionFor(id)
+                ?.progressLabel;
             return ListTile(
               title: Text(episode.title),
               // "23 min left" / "Played"; nothing for new episodes.

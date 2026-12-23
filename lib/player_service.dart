@@ -82,6 +82,10 @@ class PlayerService extends ChangeNotifier {
 
   NowPlaying? get current => _current;
 
+  /// Called when an episode has played to its end and is marked played.
+  /// Set in main().
+  void Function(String feedUrl, String episodeId)? onEpisodeEnded;
+
   /// The saved position for an episode, if it has been started.
   PositionRecord? positionFor(String episodeId) => _positions[episodeId];
 
@@ -151,6 +155,12 @@ class PlayerService extends ChangeNotifier {
   /// one to play, start it. Returns whether one follows.
   bool _onEnded() {
     final saved = _savePosition(completed: true);
+    final ended = _current;
+    if (ended != null) {
+      unawaited(
+        saved.then((_) => onEpisodeEnded?.call(ended.feedUrl, ended.episodeId)),
+      );
+    }
     if (SleepTimer.instance.episodeEnded()) return false;
     final next = _whatFollows();
     if (next == null) return false;
@@ -401,7 +411,8 @@ class PlayerService extends ChangeNotifier {
   Future<void> skipBack() => handler.skip(-PlaybackSettings.instance.skipBack);
 
   /// Forward by your skip-forward time.
-  Future<void> skipForward() => handler.skip(PlaybackSettings.instance.skipForward);
+  Future<void> skipForward() =>
+      handler.skip(PlaybackSettings.instance.skipForward);
 
   /// Stops playback if [episodeId] is the loaded episode (used when its
   /// download is deleted).

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'auto_download.dart';
 import 'download_manager.dart';
 import 'download_settings.dart';
 import 'home_screen.dart';
@@ -33,6 +36,8 @@ Future<void> main() async {
   }
 
   PlayerService.instance.onNextFailed = showNextFailed;
+  PlayerService.instance.onEpisodeEnded = (feedUrl, _) =>
+      unawaited(AutoDownloader.instance.check(feedUrl));
   DownloadManager.instance.onFailure = showMessage;
   try {
     await DownloadManager.instance.init();
@@ -40,6 +45,13 @@ Future<void> main() async {
     debugPrint('Downloads could not start: $e');
   }
   runApp(const PodcastApp());
+  // After Home is up, so start-up isn't slower.
+  unawaited(
+    Future<void>.delayed(
+      const Duration(seconds: 3),
+      AutoDownloader.instance.checkAll,
+    ),
+  );
 }
 
 class PodcastApp extends StatelessWidget {

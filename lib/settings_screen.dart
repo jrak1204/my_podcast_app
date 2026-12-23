@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'auto_download.dart';
 import 'download_settings.dart';
 import 'mini_player.dart';
 import 'option_picker.dart';
@@ -179,6 +182,7 @@ class _AutoDownloadListState extends State<_AutoDownloadList> {
       () =>
           ShowsStore.setAutoDownload(show.feedUrl, count: count, order: order),
     );
+    unawaited(AutoDownloader.instance.check(show.feedUrl));
   }
 
   @override

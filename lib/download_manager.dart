@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:podcast_search/podcast_search.dart';
 
+import 'download_settings.dart';
 import 'downloads_store.dart';
 import 'shows_store.dart';
 
@@ -19,6 +20,9 @@ class DownloadManager extends ChangeNotifier {
   static final instance = DownloadManager._();
 
   static const _folder = 'episodes';
+
+  /// The group of downloads the app starts by itself (auto-download).
+  static const _autoGroup = 'auto';
 
   /// Downloads database rows, keyed by episode ID.
   final Map<String, DownloadRecord> _records = {};
@@ -39,8 +43,10 @@ class DownloadManager extends ChangeNotifier {
     _updates ??= FileDownloader().updates.listen(_onUpdate);
     // doRescheduleKilledTasks: false, because the spec says never retry
     // automatically; an interrupted download is handled as failed instead.
-    await FileDownloader()
-        .start(autoCleanDatabase: true, doRescheduleKilledTasks: false);
+    await FileDownloader().start(
+      autoCleanDatabase: true,
+      doRescheduleKilledTasks: false,
+    );
     for (final r in await DownloadsStore.all()) {
       _records[r.episodeId] = r;
     }
@@ -58,14 +64,16 @@ class DownloadManager extends ChangeNotifier {
         .toList();
     if (stale.isEmpty) return;
     final running = {
-      for (final t in await FileDownloader().allTasks()) t.taskId,
+      for (final t in await FileDownloader().allTasks(allGroups: true))
+        t.taskId,
     };
     for (final r in stale) {
       if (running.contains(_taskIdFor(r.episodeId))) continue;
       final file = await _fileFor(r);
       final finished = await file.exists();
-      final status =
-          finished ? DownloadStatus.downloaded : DownloadStatus.failed;
+      final status = finished
+          ? DownloadStatus.downloaded
+          : DownloadStatus.failed;
       await DownloadsStore.setStatus(r.episodeId, status);
       _records[r.episodeId] = (await DownloadsStore.find(r.episodeId))!;
     }
@@ -85,10 +93,13 @@ class DownloadManager extends ChangeNotifier {
   }
 
   /// Start downloading an episode. Returns false if it could not be queued.
+  /// [auto] is for downloads the app starts by itself: they wait for Wi-Fi
+  /// (unless you allow mobile data) and fail without a message.
   Future<bool> start({
     required String feedUrl,
     required String showTitle,
     required Episode episode,
+    bool auto = false,
   }) async {
     final audioUrl = episode.contentUrl;
     if (audioUrl == null || audioUrl.isEmpty) return false;
@@ -123,6 +134,8 @@ class DownloadManager extends ChangeNotifier {
       // (when the server supports resuming).
       allowPause: true,
       metaData: episodeId,
+      group: auto ? _autoGroup : FileDownloader.defaultGroup,
+      requiresWiFi: auto && !DownloadSettings.instance.mobileData,
     );
     final queued = await FileDownloader().enqueue(task);
     if (!queued) {
@@ -249,9 +262,7 @@ class DownloadManager extends ChangeNotifier {
     switch (update) {
       case TaskProgressUpdate(:final progress):
         // Negative values are codes (failed, canceled...), not progress.
-        if (progress >= 0 &&
-            progress <= 1 &&
-            _records.containsKey(episodeId)) {
+        if (progress >= 0 && progress <= 1 && _records.containsKey(episodeId)) {
           _progress[episodeId] = progress;
           notifyListeners();
         }
@@ -275,9 +286,15 @@ class DownloadManager extends ChangeNotifier {
         // No row: it was removed while running, so there is nothing to retry.
         final title = (await DownloadsStore.find(episodeId))?.episodeTitle;
         if (title == null) return;
-        onFailure?.call(status == TaskStatus.notFound
-            ? "Couldn't download $title: the server says it doesn't exist."
-            : "Couldn't download $title. Tap retry to try again.");
+        // Auto-downloads fail quietly: the row shows retry, and the next
+        // check tries again.
+        if (task.group != _autoGroup) {
+          onFailure?.call(
+            status == TaskStatus.notFound
+                ? "Couldn't download $title: the server says it doesn't exist."
+                : "Couldn't download $title. Tap retry to try again.",
+          );
+        }
       case TaskStatus.canceled:
         await DownloadsStore.delete(episodeId);
         await _deleteFile(task);
