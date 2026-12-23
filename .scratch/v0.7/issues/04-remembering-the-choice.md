@@ -1,7 +1,7 @@
 # Remembering the sort and filter
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ When you leave a show and come back, are its sort and filter still set?
 ## Notes
 
 - Remembering per show means two more columns on the `shows` table (database version 8), like 0.6's auto-download columns.
+
+## Answer
+
+Option 2 (John, 2026-12-23): each show remembers both its sort and its filter.

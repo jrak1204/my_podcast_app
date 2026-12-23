@@ -1,7 +1,7 @@
 # Filters
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Which filters does the list have?
 ## Notes
 
 - With a filter on, an empty list says why ("No downloaded episodes") instead of looking broken.
+
+## Answer
+
+Option 2 (John, 2026-12-23): "being able to select multiple is nice. and a season picker." Chips can be combined; an episode must match every chip that is on. The season picker is there for shows with several seasons.

@@ -1,7 +1,7 @@
 # Sort orders
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ Which ways can you sort a show's list, and what is the starting order?
 ## Notes
 
 - The choice sits in a sort button at the top of the list.
+
+## Answer
+
+Changed by John (2026-12-23): "oldest first by default but can be changed in the show's screen." Every show starts at Oldest first, by release date; Newest first is the other choice, picked on the show's screen. No sort by episode number.

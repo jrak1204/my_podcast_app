@@ -1,7 +1,7 @@
 # Play next episode and the sorted list
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -17,3 +17,7 @@ Status: open
 
 - Played episodes are still skipped, and the queue still comes first.
 - Auto-download (0.6) keeps its own order from Settings.
+
+## Answer
+
+Option 1 (John, 2026-12-23).

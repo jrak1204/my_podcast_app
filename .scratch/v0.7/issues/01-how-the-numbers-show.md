@@ -1,7 +1,7 @@
 # How the season and episode numbers show
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ How does a row show which season and episode it is?
 ## Notes
 
 - Podcasting 2.0's feed has no numbers; its titles already start with "Episode 279:". Reading numbers out of titles is guesswork, so it isn't planned.
+
+## Answer
+
+Option 1 (John, 2026-12-23).

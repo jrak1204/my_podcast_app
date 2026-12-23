@@ -23,16 +23,16 @@ A spec for version 0.7 of the podcast app: a show's episode list says which seas
 
 ## Decisions so far
 
-_None yet._
+- [How the numbers show](issues/01-how-the-numbers-show.md): "E1: Title", "S2 E3:" only with several seasons, "Trailer:" / "Bonus:".
+- [Sort orders](issues/02-sort-orders.md): Oldest first by default, Newest first on the show's screen (John).
+- [Filters](issues/03-filters.md): combinable chips (Unplayed, In progress, Downloaded) plus a season picker (John).
+- [Remembering the choice](issues/04-remembering-the-choice.md): each show remembers sort and filters (John).
+- [Play next episode and the sorted list](issues/05-play-next-and-the-sorted-list.md): follows the sort, ignores filters.
+- [Write the 0.7 spec](issues/06-write-the-v0.7-spec.md): written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [How the numbers show](issues/01-how-the-numbers-show.md)
-- [Sort orders](issues/02-sort-orders.md)
-- [Filters](issues/03-filters.md)
-- [Remembering the choice](issues/04-remembering-the-choice.md)
-- [Play next episode and the sorted list](issues/05-play-next-and-the-sorted-list.md)
-- [Write the 0.7 spec](issues/06-write-the-v0.7-spec.md) (blocked by 01–05)
+_Nothing left: the way is clear._
 
 ## Out of scope
 
