@@ -5,6 +5,7 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'auto_download.dart';
 import 'download_manager.dart';
+import 'episode_label.dart';
 import 'downloads_store.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
@@ -277,6 +278,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   }
 
   Widget _episodeList(List<Episode> episodes) {
+    final withSeason = hasSeveralSeasons(episodes);
     // Rebuilds the list whenever a download starts, moves or finishes.
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -295,7 +297,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                 .positionFor(id)
                 ?.progressLabel;
             return ListTile(
-              title: Text(episode.title),
+              title: Text(numberedTitle(episode, withSeason: withSeason)),
               // "23 min left" / "Played"; nothing for new episodes.
               subtitle: progress == null ? null : Text(progress),
               selected: id == currentId,

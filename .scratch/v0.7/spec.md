@@ -11,6 +11,10 @@ A show's episode list says which season and episode each one is, and can be sort
 - Trailers and bonus episodes (the feed's episode type) show "Trailer: Title" or "Bonus: Title", whether or not they have a number.
 - An episode the feed doesn't number shows just its title, as now. Numbers are never guessed from titles (Podcasting 2.0 stays as it is).
 
+## Changed during the build
+
+- "Trailer:" and "Bonus:" are not shown yet: podcast_search 0.7.16 drops the feed's episode type, so trailers show their plain title (2026-12-23). Showing them needs the feed read a second way; asked John.
+
 ## Sort
 
 - Two orders, by release date: Oldest first and Newest first.
