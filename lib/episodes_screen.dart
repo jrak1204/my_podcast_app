@@ -5,8 +5,9 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'auto_download.dart';
 import 'download_manager.dart';
-import 'episode_label.dart';
 import 'downloads_store.dart';
+import 'episode_label.dart';
+import 'episode_order.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
@@ -32,6 +33,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   /// button doesn't flash up for a show you already have.
   bool? _isMine;
 
+  /// How the list is sorted: your show's saved choice, oldest first until
+  /// it's known (and for shows you haven't added).
+  ReleaseOrder _sort = ReleaseOrder.oldestFirst;
+
   @override
   void initState() {
     super.initState();
@@ -54,7 +59,15 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       final show = await ShowsStore.find(widget.feedUrl);
       if (!mounted) return;
       final wasMine = _isMine;
-      setState(() => _isMine = show != null);
+      setState(() {
+        _isMine = show != null;
+        // First look: open the list the way you left it.
+        if (wasMine == null && show != null) _sort = show.listSort;
+      });
+      // Just added: keep the sort you were browsing with.
+      if (wasMine == false && show != null && show.listSort != _sort) {
+        unawaited(ShowsStore.setListSort(widget.feedUrl, _sort));
+      }
       // Opening one of your shows, or just adding it: top up its downloads.
       if (show != null && wasMine != true) {
         unawaited(
@@ -66,6 +79,19 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       }
     } catch (e) {
       debugPrint('Could not look up this show: $e');
+    }
+  }
+
+  /// Sorts the list, and remembers it for one of your shows.
+  void _setSort(ReleaseOrder sort) {
+    if (sort == _sort) return;
+    setState(() => _sort = sort);
+    if (_isMine == true) {
+      unawaited(
+        ShowsStore.setListSort(widget.feedUrl, sort).catchError((Object e) {
+          debugPrint('Could not save the sort: $e');
+        }),
+      );
     }
   }
 
@@ -99,6 +125,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
         feedUrl: widget.feedUrl,
         podcast: widget.podcast,
         episode: episode,
+        order: inReleaseOrder(widget.podcast.episodes, _sort),
       );
     } catch (e) {
       debugPrint('Playback failed: $e');
@@ -249,9 +276,26 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final episodes = widget.podcast.episodes;
+    final episodes = inReleaseOrder(widget.podcast.episodes, _sort);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.podcast.title ?? 'Episodes')),
+      appBar: AppBar(
+        title: Text(widget.podcast.title ?? 'Episodes'),
+        actions: [
+          PopupMenuButton<ReleaseOrder>(
+            icon: const Icon(Icons.sort),
+            tooltip: 'Sort',
+            onSelected: _setSort,
+            itemBuilder: (context) => [
+              for (final order in ReleaseOrder.values)
+                CheckedPopupMenuItem(
+                  value: order,
+                  checked: order == _sort,
+                  child: Text(order.label),
+                ),
+            ],
+          ),
+        ],
+      ),
       body: Column(
         children: [
           if (_isMine == false)
@@ -267,7 +311,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
               ),
             ),
           Expanded(
-            child: episodes.isEmpty
+            // Wait for your saved sort, so the list doesn't jump.
+            child: _isMine == null
+                ? const SizedBox.shrink()
+                : episodes.isEmpty
                 ? const Center(child: Text('No episodes found'))
                 : _episodeList(episodes),
           ),

@@ -12,10 +12,10 @@ void main() {
   });
 
   test('an unknown order is oldest first', () {
-    expect(AutoDownloadOrder.parse('newest'), AutoDownloadOrder.newestFirst);
-    expect(AutoDownloadOrder.parse('oldest'), AutoDownloadOrder.oldestFirst);
+    expect(ReleaseOrder.parse('newest'), ReleaseOrder.newestFirst);
+    expect(ReleaseOrder.parse('oldest'), ReleaseOrder.oldestFirst);
     for (final bad in [null, '', 'Newest', 3]) {
-      expect(AutoDownloadOrder.parse(bad), AutoDownloadOrder.oldestFirst);
+      expect(ReleaseOrder.parse(bad), ReleaseOrder.oldestFirst);
     }
   });
 
@@ -24,10 +24,10 @@ void main() {
     expect(autoDownloadCount(1), '1 episode');
     expect(autoDownloadCount(3), '3 episodes');
     expect(
-      autoDownloadSummary(1, AutoDownloadOrder.newestFirst),
+      autoDownloadSummary(1, ReleaseOrder.newestFirst),
       '1 episode, newest first',
     );
-    expect(autoDownloadSummary(0, AutoDownloadOrder.oldestFirst), 'Off');
+    expect(autoDownloadSummary(0, ReleaseOrder.oldestFirst), 'Off');
     expect(
       const Show(feedUrl: 'f', title: 't').autoDownloadLabel,
       '5 episodes, oldest first',

@@ -4,19 +4,20 @@ import 'package:sqflite/sqflite.dart';
 
 import 'app_database.dart';
 
-/// Which end of a show's episodes auto-download starts from.
-enum AutoDownloadOrder {
+/// Which end of a show's episodes comes first, by release date: used by
+/// auto-download and by the episode list.
+enum ReleaseOrder {
   oldestFirst('oldest', 'Oldest first'),
   newestFirst('newest', 'Newest first');
 
-  const AutoDownloadOrder(this.saved, this.label);
+  const ReleaseOrder(this.saved, this.label);
 
   /// How it is written in the database.
   final String saved;
   final String label;
 
   /// The saved order, or oldest first if it isn't one we know.
-  static AutoDownloadOrder parse(Object? value) => values.firstWhere(
+  static ReleaseOrder parse(Object? value) => values.firstWhere(
     (order) => order.saved == value,
     orElse: () => oldestFirst,
   );
@@ -29,7 +30,8 @@ class Show {
     required this.title,
     this.artworkUrl,
     this.autoDownload = defaultAutoDownload,
-    this.autoDownloadOrder = AutoDownloadOrder.oldestFirst,
+    this.autoDownloadOrder = ReleaseOrder.oldestFirst,
+    this.listSort = ReleaseOrder.oldestFirst,
   });
 
   /// The numbers of episodes you can choose to keep downloaded; 0 is Off.
@@ -43,7 +45,10 @@ class Show {
 
   /// How many unplayed episodes to keep downloaded; 0 means Off.
   final int autoDownload;
-  final AutoDownloadOrder autoDownloadOrder;
+  final ReleaseOrder autoDownloadOrder;
+
+  /// How the show's episode list is sorted.
+  final ReleaseOrder listSort;
 
   /// Such as "5 episodes, oldest first", or "Off".
   String get autoDownloadLabel =>
@@ -60,7 +65,8 @@ class Show {
     title: row['title'] as String,
     artworkUrl: row['artwork_url'] as String?,
     autoDownload: parseAutoDownload(row['auto_download']),
-    autoDownloadOrder: AutoDownloadOrder.parse(row['auto_download_order']),
+    autoDownloadOrder: ReleaseOrder.parse(row['auto_download_order']),
+    listSort: ReleaseOrder.parse(row['list_sort']),
   );
 
   /// A saved number of episodes, or the default if it isn't one you can pick.
@@ -78,7 +84,7 @@ String autoDownloadCount(int count) => switch (count) {
 };
 
 /// Such as "5 episodes, oldest first", or "Off".
-String autoDownloadSummary(int count, AutoDownloadOrder order) => count == 0
+String autoDownloadSummary(int count, ReleaseOrder order) => count == 0
     ? 'Off'
     : '${autoDownloadCount(count)}, ${order.label.toLowerCase()}';
 
@@ -150,10 +156,22 @@ class ShowsStore {
   }
 
   /// Saves how many episodes of a show to keep downloaded, and in which order.
+  /// Saves how a show's episode list is sorted. Does nothing for a show you
+  /// haven't added.
+  static Future<void> setListSort(String feedUrl, ReleaseOrder sort) async {
+    final db = await AppDatabase.open();
+    await db.update(
+      _table,
+      {'list_sort': sort.saved},
+      where: 'feed_url = ?',
+      whereArgs: [feedUrl],
+    );
+  }
+
   static Future<void> setAutoDownload(
     String feedUrl, {
     required int count,
-    required AutoDownloadOrder order,
+    required ReleaseOrder order,
   }) async {
     final db = await AppDatabase.open();
     await db.update(

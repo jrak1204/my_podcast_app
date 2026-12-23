@@ -27,7 +27,7 @@ void main() {
   List<String> keep(
     List<Episode> episodes,
     int count, {
-    AutoDownloadOrder order = AutoDownloadOrder.oldestFirst,
+    ReleaseOrder order = ReleaseOrder.oldestFirst,
     Set<String> played = const {},
   }) => episodesToKeep(
     episodes,
@@ -43,8 +43,8 @@ void main() {
   });
 
   test('newest first takes the newest unplayed', () {
-    expect(keep(list, 2, order: AutoDownloadOrder.newestFirst), ['e', 'd']);
-    expect(keep(list, 2, order: AutoDownloadOrder.newestFirst, played: {'e'}), [
+    expect(keep(list, 2, order: ReleaseOrder.newestFirst), ['e', 'd']);
+    expect(keep(list, 2, order: ReleaseOrder.newestFirst, played: {'e'}), [
       'd',
       'c',
     ]);
@@ -64,20 +64,12 @@ void main() {
   test('episodes without a date come last, in list order', () {
     final mixed = [episode('p', null), episode('b', 2), episode('q', null)];
     expect(keep(mixed, 3), ['b', 'p', 'q']);
-    expect(keep(mixed, 3, order: AutoDownloadOrder.newestFirst), [
-      'b',
-      'p',
-      'q',
-    ]);
+    expect(keep(mixed, 3, order: ReleaseOrder.newestFirst), ['b', 'p', 'q']);
   });
 
   test('same-day episodes keep list order', () {
     final sameDay = [episode('x', 1), episode('y', 1), episode('z', 1)];
     expect(keep(sameDay, 3), ['x', 'y', 'z']);
-    expect(keep(sameDay, 3, order: AutoDownloadOrder.newestFirst), [
-      'x',
-      'y',
-      'z',
-    ]);
+    expect(keep(sameDay, 3, order: ReleaseOrder.newestFirst), ['x', 'y', 'z']);
   });
 }

@@ -69,6 +69,10 @@ class PlayerService extends ChangeNotifier {
   // episode you played from it. When the queue is empty, playback carries on
   // after that one. Kept only while the app is open.
   Podcast? _list;
+
+  /// The list's episodes in the order shown, which Play next episode goes
+  /// down.
+  List<Episode>? _listOrder;
   String? _listFeedUrl;
   String? _listAnchorId;
 
@@ -200,7 +204,7 @@ class PlayerService extends ChangeNotifier {
       return null;
     }
     final episode = nextEpisode(
-      list.episodes,
+      _listOrder ?? list.episodes,
       feedUrl: feedUrl,
       currentId: anchor,
       isPlayed: (id) => _positions[id]?.finished ?? false,
@@ -211,6 +215,7 @@ class PlayerService extends ChangeNotifier {
       podcast: list,
       episode: episode,
       fromList: true,
+      order: _listOrder,
     );
   }
 
@@ -230,6 +235,7 @@ class PlayerService extends ChangeNotifier {
         podcast: next.podcast,
         episode: next.episode,
         fromList: next.fromList,
+        order: next.order,
       );
     } catch (e) {
       debugPrint('Could not play the next episode: $e');
@@ -295,17 +301,21 @@ class PlayerService extends ChangeNotifier {
 
   /// Plays [episode] from where you stopped (or from the start if new or
   /// finished): the saved file if downloaded, otherwise streamed.
-  /// Throws if the episode cannot be played.
+  /// Throws if the episode cannot be played. [order] is the show's list as
+  /// shown (sorted), which Play next episode goes down; the feed's order if
+  /// not given.
   Future<void> play({
     required String feedUrl,
     required Podcast podcast,
     required Episode episode,
+    List<Episode>? order,
   }) async {
     final loaded = await _load(
       feedUrl: feedUrl,
       podcast: podcast,
       episode: episode,
       fromList: true,
+      order: order,
     );
     if (loaded) unawaited(player.play());
   }
@@ -332,6 +342,7 @@ class PlayerService extends ChangeNotifier {
     required Podcast podcast,
     required Episode episode,
     required bool fromList,
+    List<Episode>? order,
   }) async {
     final url = episode.contentUrl;
     if (url == null || url.isEmpty) {
@@ -391,6 +402,7 @@ class PlayerService extends ChangeNotifier {
       }
       if (fromList) {
         _list = podcast;
+        _listOrder = order ?? podcast.episodes;
         _listFeedUrl = feedUrl;
         _listAnchorId = id;
       }
@@ -449,10 +461,12 @@ class _Next {
     required this.podcast,
     required this.episode,
     required this.fromList,
+    this.order,
   });
 
   final String feedUrl;
   final Podcast podcast;
   final Episode episode;
   final bool fromList;
+  final List<Episode>? order;
 }

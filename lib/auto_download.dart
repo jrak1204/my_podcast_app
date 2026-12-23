@@ -5,6 +5,7 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'download_manager.dart';
 import 'download_settings.dart';
+import 'episode_order.dart';
 import 'downloads_store.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
@@ -16,7 +17,7 @@ List<Episode> episodesToKeep(
   List<Episode> episodes, {
   required String feedUrl,
   required int count,
-  required AutoDownloadOrder order,
+  required ReleaseOrder order,
   required bool Function(String episodeId) isPlayed,
 }) {
   if (count <= 0) return const [];
@@ -26,16 +27,7 @@ List<Episode> episodesToKeep(
           !isPlayed(DownloadManager.episodeIdFor(feedUrl, episode)))
         episode,
   ];
-  final dated = unplayed.where((e) => e.publicationDate != null).toList();
-  final undated = unplayed.where((e) => e.publicationDate == null);
-  // List.sort isn't stable, so ties keep list order through their index.
-  final place = {for (final (i, e) in dated.indexed) e: i};
-  dated.sort((a, b) {
-    final byDate = a.publicationDate!.compareTo(b.publicationDate!);
-    final ordered = order == AutoDownloadOrder.oldestFirst ? byDate : -byDate;
-    return ordered != 0 ? ordered : place[a]!.compareTo(place[b]!);
-  });
-  return [...dated, ...undated].take(count).toList();
+  return inReleaseOrder(unplayed, order).take(count).toList();
 }
 
 /// Keeps each show's next episodes downloaded, while the app is open.

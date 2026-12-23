@@ -77,13 +77,13 @@ void main() {
       await ShowsStore.save(const Show(feedUrl: url, title: 'A'));
       var found = await ShowsStore.find(url);
       expect(found?.autoDownload, 5);
-      expect(found?.autoDownloadOrder, AutoDownloadOrder.oldestFirst);
+      expect(found?.autoDownloadOrder, ReleaseOrder.oldestFirst);
       expect(found?.autoDownloadLabel, '5 episodes, oldest first');
 
       await ShowsStore.setAutoDownload(
         url,
         count: 10,
-        order: AutoDownloadOrder.newestFirst,
+        order: ReleaseOrder.newestFirst,
       );
       // Saving the show again (as opening it does) keeps the choice.
       await ShowsStore.save(const Show(feedUrl: url, title: 'A2'));
@@ -91,13 +91,13 @@ void main() {
       found = await ShowsStore.find(url);
       expect(found?.title, 'A3');
       expect(found?.autoDownload, 10);
-      expect(found?.autoDownloadOrder, AutoDownloadOrder.newestFirst);
+      expect(found?.autoDownloadOrder, ReleaseOrder.newestFirst);
       expect(found?.autoDownloadLabel, '10 episodes, newest first');
 
       await ShowsStore.setAutoDownload(
         url,
         count: 0,
-        order: AutoDownloadOrder.newestFirst,
+        order: ReleaseOrder.newestFirst,
       );
       expect((await ShowsStore.find(url))?.autoDownloadLabel, 'Off');
     },

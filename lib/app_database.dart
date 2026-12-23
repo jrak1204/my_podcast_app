@@ -15,7 +15,7 @@ import 'package:sqflite/sqflite.dart';
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 7;
+  static const version = 8;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -113,6 +113,17 @@ class AppDatabase {
         "ALTER TABLE shows ADD COLUMN auto_download_order TEXT NOT NULL "
         "DEFAULT 'oldest'",
       );
+    }
+    if (from < 8 && to >= 8) {
+      // How each show's episode list is sorted and filtered (0.7).
+      // Every show starts at oldest first, with no filters.
+      await db.execute(
+        "ALTER TABLE shows ADD COLUMN list_sort TEXT NOT NULL DEFAULT 'oldest'",
+      );
+      await db.execute(
+        "ALTER TABLE shows ADD COLUMN list_filters TEXT NOT NULL DEFAULT ''",
+      );
+      await db.execute('ALTER TABLE shows ADD COLUMN list_season INTEGER');
     }
   }
 }

@@ -170,7 +170,7 @@ class _AutoDownloadListState extends State<_AutoDownloadList> {
       final picked = await pickOption(
         context: context,
         title: 'Which episodes first',
-        options: AutoDownloadOrder.values,
+        options: ReleaseOrder.values,
         current: order,
         label: (order) => order.label,
       );
