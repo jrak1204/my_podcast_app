@@ -3,6 +3,7 @@ import 'package:podcast_search/podcast_search.dart' show Podcast;
 import 'package:sqflite/sqflite.dart';
 
 import 'app_database.dart';
+import 'episode_filter.dart';
 
 /// Which end of a show's episodes comes first, by release date: used by
 /// auto-download and by the episode list.
@@ -32,6 +33,8 @@ class Show {
     this.autoDownload = defaultAutoDownload,
     this.autoDownloadOrder = ReleaseOrder.oldestFirst,
     this.listSort = ReleaseOrder.oldestFirst,
+    this.listFilters = const {},
+    this.listSeason,
   });
 
   /// The numbers of episodes you can choose to keep downloaded; 0 is Off.
@@ -50,6 +53,10 @@ class Show {
   /// How the show's episode list is sorted.
   final ReleaseOrder listSort;
 
+  /// The filter chips that are on, and the season picked (null: all).
+  final Set<EpisodeFilter> listFilters;
+  final int? listSeason;
+
   /// Such as "5 episodes, oldest first", or "Off".
   String get autoDownloadLabel =>
       autoDownloadSummary(autoDownload, autoDownloadOrder);
@@ -67,6 +74,8 @@ class Show {
     autoDownload: parseAutoDownload(row['auto_download']),
     autoDownloadOrder: ReleaseOrder.parse(row['auto_download_order']),
     listSort: ReleaseOrder.parse(row['list_sort']),
+    listFilters: EpisodeFilter.parseAll(row['list_filters']),
+    listSeason: row['list_season'] as int?,
   );
 
   /// A saved number of episodes, or the default if it isn't one you can pick.
@@ -163,6 +172,22 @@ class ShowsStore {
     await db.update(
       _table,
       {'list_sort': sort.saved},
+      where: 'feed_url = ?',
+      whereArgs: [feedUrl],
+    );
+  }
+
+  /// Saves a show's filter chips and season (null: all seasons). Does
+  /// nothing for a show you haven't added.
+  static Future<void> setListFilters(
+    String feedUrl, {
+    required Set<EpisodeFilter> filters,
+    required int? season,
+  }) async {
+    final db = await AppDatabase.open();
+    await db.update(
+      _table,
+      {'list_filters': EpisodeFilter.saveAll(filters), 'list_season': season},
       where: 'feed_url = ?',
       whereArgs: [feedUrl],
     );

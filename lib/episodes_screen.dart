@@ -6,6 +6,7 @@ import 'package:podcast_search/podcast_search.dart';
 import 'auto_download.dart';
 import 'download_manager.dart';
 import 'downloads_store.dart';
+import 'episode_filter.dart';
 import 'episode_label.dart';
 import 'episode_order.dart';
 import 'mini_player.dart';
@@ -37,6 +38,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   /// it's known (and for shows you haven't added).
   ReleaseOrder _sort = ReleaseOrder.oldestFirst;
 
+  /// The filter chips that are on, and the season picked (null: all).
+  Set<EpisodeFilter> _filters = {};
+  int? _season;
+
   @override
   void initState() {
     super.initState();
@@ -62,11 +67,16 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       setState(() {
         _isMine = show != null;
         // First look: open the list the way you left it.
-        if (wasMine == null && show != null) _sort = show.listSort;
+        if (wasMine == null && show != null) {
+          _sort = show.listSort;
+          _filters = {...show.listFilters};
+          _season = show.listSeason;
+        }
       });
       // Just added: keep the sort you were browsing with.
-      if (wasMine == false && show != null && show.listSort != _sort) {
+      if (wasMine == false && show != null) {
         unawaited(ShowsStore.setListSort(widget.feedUrl, _sort));
+        _saveFilters();
       }
       // Opening one of your shows, or just adding it: top up its downloads.
       if (show != null && wasMine != true) {
@@ -93,6 +103,53 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
         }),
       );
     }
+  }
+
+  /// Turns a filter chip on or off.
+  void _toggleFilter(EpisodeFilter filter, bool on) {
+    setState(() => on ? _filters.add(filter) : _filters.remove(filter));
+    _saveFilters();
+  }
+
+  void _pickSeason(int? season) {
+    setState(() => _season = season);
+    _saveFilters();
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _filters = {};
+      _season = null;
+    });
+    _saveFilters();
+  }
+
+  /// Remembers the chips and season, for one of your shows.
+  void _saveFilters() {
+    if (_isMine != true) return;
+    unawaited(
+      ShowsStore.setListFilters(
+        widget.feedUrl,
+        filters: _filters,
+        season: _season,
+      ).catchError((Object e) {
+        debugPrint('Could not save the filters: $e');
+      }),
+    );
+  }
+
+  /// What the filter chips need to know about an episode.
+  EpisodeState _stateOf(Episode episode) {
+    final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
+    final position = PlayerService.instance.positionFor(id);
+    final played = position?.finished ?? false;
+    return EpisodeState(
+      played: played,
+      started: !played && (position?.position ?? Duration.zero) > Duration.zero,
+      downloaded:
+          DownloadManager.instance.recordFor(id)?.status ==
+          DownloadStatus.downloaded,
+    );
   }
 
   /// Adds this show to your shows. Returns false if it could not be saved.
@@ -276,7 +333,13 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final episodes = inReleaseOrder(widget.podcast.episodes, _sort);
+    final all = widget.podcast.episodes;
+    final seasons = seasonsOf(all);
+    // A saved season the feed no longer has counts as all seasons.
+    final season = seasons.length > 1 && seasons.contains(_season)
+        ? _season
+        : null;
+    final sorted = inReleaseOrder(all, _sort);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.podcast.title ?? 'Episodes'),
@@ -310,13 +373,31 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                 ),
               ),
             ),
+          if (_isMine != null && all.isNotEmpty) _filterBar(seasons, season),
           Expanded(
-            // Wait for your saved sort, so the list doesn't jump.
+            // Wait for your saved sort and filters, so the list doesn't jump.
             child: _isMine == null
                 ? const SizedBox.shrink()
-                : episodes.isEmpty
+                : all.isEmpty
                 ? const Center(child: Text('No episodes found'))
-                : _episodeList(episodes),
+                : ListenableBuilder(
+                    // Playing and downloading change what the filters show.
+                    listenable: Listenable.merge([
+                      DownloadManager.instance,
+                      PlayerService.instance,
+                    ]),
+                    builder: (context, _) {
+                      final shown = filterEpisodes(
+                        sorted,
+                        filters: _filters,
+                        season: season,
+                        stateOf: _stateOf,
+                      );
+                      return shown.isEmpty
+                          ? _noMatches()
+                          : _episodeList(shown, withSeason: seasons.length > 1);
+                    },
+                  ),
           ),
         ],
       ),
@@ -324,8 +405,52 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     );
   }
 
-  Widget _episodeList(List<Episode> episodes) {
-    final withSeason = hasSeveralSeasons(episodes);
+  /// The filter chips, and the season picker for shows with several seasons.
+  Widget _filterBar(List<int> seasons, int? season) => Align(
+    alignment: Alignment.centerLeft,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      // Wraps onto a second line when the season picker doesn't fit.
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final filter in EpisodeFilter.values)
+            FilterChip(
+              label: Text(filter.label),
+              selected: _filters.contains(filter),
+              onSelected: (on) => _toggleFilter(filter, on),
+            ),
+          if (seasons.length > 1)
+            DropdownButton<int?>(
+              value: season,
+              onChanged: _pickSeason,
+              items: [
+                const DropdownMenuItem(value: null, child: Text('All seasons')),
+                for (final s in seasons)
+                  DropdownMenuItem(value: s, child: Text('Season $s')),
+              ],
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _noMatches() => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('No episodes match these filters'),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _clearFilters,
+          child: const Text('Clear filters'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _episodeList(List<Episode> episodes, {required bool withSeason}) {
     // Rebuilds the list whenever a download starts, moves or finishes.
     return ListenableBuilder(
       listenable: Listenable.merge([
