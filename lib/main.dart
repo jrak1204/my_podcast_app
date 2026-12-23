@@ -36,8 +36,14 @@ Future<void> main() async {
   }
 
   PlayerService.instance.onNextFailed = showNextFailed;
-  PlayerService.instance.onEpisodeEnded = (feedUrl, _) =>
-      unawaited(AutoDownloader.instance.check(feedUrl));
+  PlayerService.instance.onEpisodeEnded =
+      (feedUrl, episodeId, {required stillLoaded}) => unawaited(
+        AutoDownloader.instance.episodeEnded(
+          feedUrl,
+          episodeId,
+          stillLoaded: stillLoaded,
+        ),
+      );
   DownloadManager.instance.onFailure = showMessage;
   try {
     await DownloadManager.instance.init();

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:podcast_search/podcast_search.dart';
 
 import 'download_manager.dart';
+import 'download_settings.dart';
 import 'downloads_store.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
@@ -73,6 +74,32 @@ class AutoDownloader {
     });
     _running[feedUrl] = future;
     return future;
+  }
+
+  /// After an episode finishes: with "Delete played downloads" on, its
+  /// download is deleted, whoever started it. Then the show is checked, so
+  /// the next episode comes in. [stillLoaded] means nothing played after it.
+  Future<void> episodeEnded(
+    String feedUrl,
+    String episodeId, {
+    required bool stillLoaded,
+  }) async {
+    try {
+      final downloads = DownloadManager.instance;
+      final record = downloads.recordFor(episodeId);
+      if (record != null && DownloadSettings.instance.deletePlayed) {
+        // It is still in the player, which would replay the deleted file:
+        // unload it first, as deleting a playing episode's download does.
+        if (stillLoaded) await PlayerService.instance.stopIfCurrent(episodeId);
+        await downloads.delete(episodeId);
+        if (record.status == DownloadStatus.downloading) {
+          await downloads.cancel(episodeId);
+        }
+      }
+    } catch (e) {
+      debugPrint('Could not delete the played download $episodeId: $e');
+    }
+    await check(feedUrl);
   }
 
   Future<void> _check(String feedUrl, Podcast? podcast) async {

@@ -83,8 +83,10 @@ class PlayerService extends ChangeNotifier {
   NowPlaying? get current => _current;
 
   /// Called when an episode has played to its end and is marked played.
-  /// Set in main().
-  void Function(String feedUrl, String episodeId)? onEpisodeEnded;
+  /// [stillLoaded] is true when nothing plays after it, so it stays in the
+  /// player. Set in main().
+  void Function(String feedUrl, String episodeId, {required bool stillLoaded})?
+  onEpisodeEnded;
 
   /// The saved position for an episode, if it has been started.
   PositionRecord? positionFor(String episodeId) => _positions[episodeId];
@@ -156,13 +158,18 @@ class PlayerService extends ChangeNotifier {
   bool _onEnded() {
     final saved = _savePosition(completed: true);
     final ended = _current;
+    final next = SleepTimer.instance.episodeEnded() ? null : _whatFollows();
     if (ended != null) {
       unawaited(
-        saved.then((_) => onEpisodeEnded?.call(ended.feedUrl, ended.episodeId)),
+        saved.then(
+          (_) => onEpisodeEnded?.call(
+            ended.feedUrl,
+            ended.episodeId,
+            stillLoaded: next == null,
+          ),
+        ),
       );
     }
-    if (SleepTimer.instance.episodeEnded()) return false;
-    final next = _whatFollows();
     if (next == null) return false;
     unawaited(_playNext(next, after: saved));
     return true;
