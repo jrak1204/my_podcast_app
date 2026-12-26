@@ -29,8 +29,9 @@ One screen lists every download, shows how much room they take, and lets John de
 ## Ignoring an episode
 
 - In a show's episode list, and on the Downloads screen, long-pressing a row offers "Ignore" (and "Stop ignoring" once it is). An ignored row shows "Ignored" under its title.
-- **For now (reading a):** auto-download skips ignored episodes and fetches the next one instead, so an ignored episode stays deleted. Downloading it by hand still works.
-- **Open, waiting on John:** he may instead mean (b): an ignored episode is protected, so "Delete played downloads", "Delete played" and "Delete all" leave it alone. The spec changes to match his answer. This part isn't built until then.
+- Ignoring an episode deletes its download, if it has one (John, 2026-12-26). It asks first only if the episode is unplayed and downloaded: "Ignore E3: Title? Its download will be deleted."
+- Auto-download skips ignored episodes and fetches the next one instead.
+- John can still download an ignored episode by hand from the show's list. It stays ignored, so auto-download still won't fetch it.
 - Stored in a new `ignored_episodes` table (database version 9: `episode_id` TEXT primary key, `feed_url` TEXT). Removing a show removes its rows.
 
 ## Unfinished downloads
@@ -56,7 +57,7 @@ One screen lists every download, shows how much room they take, and lets John de
 2. Deleting: swipe with Undo, "Delete played", "Delete all" per show, stopping the player when needed.
 3. The "In progress" section with Cancel and Retry.
 4. The storage limit setting and auto-download pausing. PC tests for the pause rule.
-5. Ignoring an episode (database version 9). Waiting for John's answer on what it protects against.
+5. Ignoring an episode (database version 9): the long-press menu, deleting the download, auto-download skipping it. PC tests for the skip.
 
 ## Definition of done
 
@@ -64,7 +65,7 @@ On the emulator:
 1. After upgrading from 0.7, all shows, downloads, positions, settings, sort and filters, and the queue are still there.
 2. The Downloads screen lists every download grouped by show; the counts and sizes add up to the total, and match the files on the phone.
 3. Swipe-delete removes a download; Undo brings it back; "Delete played" and "Delete all" ask first and free the space they said.
-4. Deleting an unplayed episode within a show's next 5 brings it back at the next check; after ignoring it (reading a), it stays gone and the next episode downloads instead.
+4. Deleting an unplayed episode within a show's next 5 brings it back at the next check; ignoring it deletes its download, and at the next check the next episode downloads instead; downloading it by hand still works.
 5. A running download shows progress and can be cancelled; a failed one (data cut mid-download) shows Retry, and Retry finishes it.
 6. With a limit below the current total, auto-download starts nothing and the message shows; a download started by hand still works; deleting below the limit lets auto-download resume.
 7. Regression: playing, Play next, the queue, auto-download, delete played downloads, sort and filters, skip, speed and the sleep timer still work.

@@ -22,13 +22,13 @@ A spec for version 0.8 of the podcast app: one screen that lists every download,
 - [What the screen shows](issues/02-what-the-screen-shows.md): grouped by show, with sizes and a total at the top.
 - [How to delete](issues/03-how-to-delete.md): swipe with Undo, plus "Delete played" and "Delete all" for each show.
 - [The storage limit](issues/04-the-storage-limit.md): off by default; past it auto-download pauses and nothing is deleted.
-- [Deleting an episode auto-download wants](issues/05-deleting-an-episode-auto-download-wants.md): it comes back as today, plus a way to ignore an episode (John). What "ignore" protects against is still open.
+- [Deleting an episode auto-download wants](issues/05-deleting-an-episode-auto-download-wants.md): it comes back as today, plus "Ignore": deletes the download and auto-download skips it; downloading by hand still works (John).
 - [Downloads in progress and failed](issues/06-downloads-in-progress-and-failed.md): a section at the top with progress, Cancel and Retry.
 - Written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- What an ignored episode is protected from (ticket 05): waiting on John.
+_Nothing left: the way is clear._
 
 ## Out of scope (later versions)
 

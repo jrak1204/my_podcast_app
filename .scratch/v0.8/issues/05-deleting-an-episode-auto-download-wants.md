@@ -1,7 +1,7 @@
 # Deleting an episode auto-download wants
 
 Type: grilling
-Status: resolved (one point open)
+Status: resolved
 
 ## Question
 
@@ -28,3 +28,5 @@ A deleted episode downloads again at the next check, as today. John can also mar
 - (b) An ignored episode is protected: "Delete played downloads" and bulk deletes leave it alone.
 
 The ignore part isn't built until John answers.
+
+**Settled** (John, 2026-12-26): "ignoring should delete the episode if it is downloaded. when auto-download checks the episode to download it - it will be skipped. it can be manually downloaded by the user if they so choose." This is reading (a), and ignoring also deletes the download.
