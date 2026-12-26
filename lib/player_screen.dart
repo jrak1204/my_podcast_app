@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'episode_details_screen.dart';
 import 'playback_settings.dart';
 import 'player_service.dart';
 import 'show_artwork.dart';
@@ -18,6 +19,25 @@ class PlayerScreen extends StatelessWidget {
 
   static Route<void> route() =>
       MaterialPageRoute(builder: (_) => const PlayerScreen());
+
+  /// Opens the details page of the episode in the player.
+  void _openDetails(BuildContext context) {
+    final service = PlayerService.instance;
+    final current = service.current;
+    final podcast = service.currentPodcast;
+    final episode = service.currentEpisode;
+    if (current == null || podcast == null || episode == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EpisodeDetailsScreen(
+          podcast: podcast,
+          feedUrl: current.feedUrl,
+          episode: episode,
+          showMiniPlayer: false,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +67,30 @@ class PlayerScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                Text(
-                  current.title,
-                  style: text.headlineSmall,
-                  textAlign: TextAlign.center,
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _openDetails(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text.rich(
+                      TextSpan(
+                        text: '${current.title} ',
+                        children: const [
+                          // Shows that the title can be tapped.
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Icon(
+                              Icons.info_outline,
+                              size: 20,
+                              semanticLabel: 'Details',
+                            ),
+                          ),
+                        ],
+                      ),
+                      style: text.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -156,9 +196,12 @@ class _Controls extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          tooltip: 'Back ${PlaybackSettings.instance.skipBack.inSeconds} seconds',
+          tooltip:
+              'Back ${PlaybackSettings.instance.skipBack.inSeconds} seconds',
           iconSize: 40,
-          icon: _SkipIcon(seconds: PlaybackSettings.instance.skipBack.inSeconds),
+          icon: _SkipIcon(
+            seconds: PlaybackSettings.instance.skipBack.inSeconds,
+          ),
           onPressed: service.skipBack,
         ),
         const SizedBox(width: 24),
@@ -199,7 +242,8 @@ class _Controls extends StatelessWidget {
         ),
         const SizedBox(width: 24),
         IconButton(
-          tooltip: 'Forward ${PlaybackSettings.instance.skipForward.inSeconds} seconds',
+          tooltip:
+              'Forward ${PlaybackSettings.instance.skipForward.inSeconds} seconds',
           iconSize: 40,
           icon: _SkipIcon(
             seconds: PlaybackSettings.instance.skipForward.inSeconds,

@@ -14,7 +14,7 @@ See when an episode came out and how long it is, and read what it's about. Build
 ## The details page
 
 - Opened with "Details" in the long-press menu of a show's list. Tapping a row still plays it (John).
-- Also opened from the full player, by tapping the episode title.
+- Also opened from the full player, by tapping the episode title, which has a small info icon after it.
 - Shows the title with its label ("E3:", "Bonus:"), the show's name, the same line as the list, then the description.
 - From a show's list it also has Play, the download button and Add to queue, which work as they do in the list. From the player it has none, because the episode is already loaded.
 - The mini player shows at the bottom, except when opened from the full player.
@@ -31,7 +31,7 @@ See when an episode came out and how long it is, and read what it's about. Build
 - A download keeps its episode's length and description, next to the release date it already has: `length_ms` INTEGER and `description` TEXT on `downloads` (database version 10), both empty until known.
 - Downloads made before 0.10 get theirs the next time their show opens online.
 - The offline list shows dates and lengths from there too.
-- When the page has no description at hand (an episode played from the queue, or an old download), it loads the show's feed. If that fails: "Connect to the internet to see the description." If the feed has none: "No description".
+- When the page has no description at hand (an episode played from the queue, or an old download), it loads the show's feed. If that fails: "Connect to the internet to see the description." when offline, otherwise "Couldn't load the description. Try again later." If the feed has none: "No description".
 
 ## Build slices
 

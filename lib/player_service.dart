@@ -86,6 +86,11 @@ class PlayerService extends ChangeNotifier {
 
   NowPlaying? get current => _current;
 
+  /// The loaded episode and its show, for its details page. An episode from
+  /// the queue has only what the queue remembers.
+  Episode? get currentEpisode => _current == null ? null : _episode;
+  Podcast? get currentPodcast => _current == null ? null : _podcast;
+
   /// Called when an episode has played to its end and is marked played.
   /// [stillLoaded] is true when nothing plays after it, so it stays in the
   /// player. Set in main().
