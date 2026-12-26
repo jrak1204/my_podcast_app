@@ -99,3 +99,20 @@ List<DownloadRecord> _inOrder(List<DownloadRecord> list, ReleaseOrder order) {
   });
   return [...dated, ...undated];
 }
+
+/// The finished downloads in [overview] whose episodes are played.
+List<DownloadRecord> playedDownloads(
+  DownloadsOverview overview,
+  bool Function(String episodeId) isPlayed,
+) => [
+  for (final show in overview.shows)
+    for (final r in show.records)
+      if (isPlayed(r.episodeId)) r,
+];
+
+/// "12 played downloads (640 MB)", for the question before deleting them.
+String downloadsSummary(int count, int bytes, {String kind = ''}) {
+  final noun = count == 1 ? 'download' : 'downloads';
+  final words = kind.isEmpty ? noun : '$kind $noun';
+  return '$count $words (${formatSize(bytes)})';
+}

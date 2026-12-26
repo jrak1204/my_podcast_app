@@ -94,4 +94,20 @@ void main() {
     expect(overview.isEmpty, isTrue);
     expect(overview.count, 0);
   });
+
+  test("played downloads and the delete question", () {
+    const a = Show(feedUrl: "a", title: "A");
+    final overview = groupDownloads(
+      shows: [a],
+      records: [rec("a", "a1", day: 1), rec("a", "a2", day: 2)],
+      sizeOf: (r) => 320 * 1000 * 1000,
+    );
+    final played = playedDownloads(overview, (id) => id == "a|a2");
+    expect(played.map((r) => r.episodeTitle), ["a2"]);
+    expect(
+      downloadsSummary(12, 640 * 1000 * 1000, kind: "played"),
+      "12 played downloads (640 MB)",
+    );
+    expect(downloadsSummary(1, 2 * 1000 * 1000), "1 download (2 MB)");
+  });
 }

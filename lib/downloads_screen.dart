@@ -34,6 +34,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   final Map<String, Podcast> _feeds = {};
   final Set<String> _loading = {};
 
+  /// Downloads swiped away whose Undo bar is still showing. Hidden from the
+  /// list; the file goes only once the bar closes without Undo.
+  final Set<String> _pending = {};
+
   @override
   void initState() {
     super.initState();
@@ -173,10 +177,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           }
           final overview = groupDownloads(
             shows: shows,
-            records: DownloadManager.instance.records,
+            records: DownloadManager.instance.records.where(
+              (r) => !_pending.contains(r.episodeId),
+            ),
             sizeOf: (r) => _sizes[r.episodeId] ?? 0,
           );
           if (overview.isEmpty) return _empty();
+          final played = playedDownloads(overview, _isPlayed);
           return ListView(
             children: [
               ListTile(
@@ -185,6 +192,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   '${formatSize(overview.bytes)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                trailing: played.isEmpty
+                    ? null
+                    : TextButton(
+                        onPressed: () => _deletePlayed(played),
+                        child: const Text('Delete played'),
+                      ),
               ),
               for (final group in overview.shows) ..._showSection(group),
             ],
@@ -193,6 +206,104 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       ),
       bottomNavigationBar: const MiniPlayer(),
     );
+  }
+
+  bool _isPlayed(String episodeId) =>
+      PlayerService.instance.positionFor(episodeId)?.finished ?? false;
+
+  Widget _swipeBackground(Alignment alignment) => Container(
+    color: Theme.of(context).colorScheme.errorContainer,
+    alignment: alignment,
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Icon(
+      Icons.delete_outline,
+      color: Theme.of(context).colorScheme.onErrorContainer,
+    ),
+  );
+
+  /// Deletes downloads for good, stopping the player first if one of them is
+  /// playing. Played state and where you stopped are kept.
+  static Future<void> _deleteNow(Iterable<String> episodeIds) async {
+    for (final id in episodeIds) {
+      try {
+        await PlayerService.instance.stopIfCurrent(id);
+        await DownloadManager.instance.delete(id);
+      } catch (e) {
+        debugPrint('Could not delete a download: $e');
+      }
+    }
+  }
+
+  /// Hides the row and offers Undo; the file goes when the bar closes.
+  void _swipeDelete(DownloadRecord record, String title) {
+    final id = record.episodeId;
+    setState(() => _pending.add(id));
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    var undone = false;
+    messenger
+        .showSnackBar(
+          SnackBar(
+            content: Text('Deleted $title'),
+            duration: const Duration(seconds: 4),
+            // A bar with an action stays up by default; this one goes.
+            persist: false,
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => undone = true,
+            ),
+          ),
+        )
+        .closed
+        .then((_) async {
+          if (!undone) await _deleteNow([id]);
+          if (mounted) setState(() => _pending.remove(id));
+        });
+  }
+
+  Future<bool> _confirm(String question) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(question),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  int _bytesOf(Iterable<DownloadRecord> records) =>
+      records.fold(0, (sum, r) => sum + (_sizes[r.episodeId] ?? 0));
+
+  Future<void> _deletePlayed(List<DownloadRecord> played) async {
+    final summary = downloadsSummary(
+      played.length,
+      _bytesOf(played),
+      kind: 'played',
+    );
+    if (!await _confirm('Delete $summary?')) return;
+    await _deleteNow(played.map((r) => r.episodeId));
+    if (mounted) _showMessage('Deleted $summary');
+  }
+
+  Future<void> _deleteAll(ShowDownloads group) async {
+    final count = group.records.length;
+    final summary = downloadsSummary(count, group.bytes);
+    final which = count == 1
+        ? 'the ${group.title} download (${formatSize(group.bytes)})'
+        : 'all $count ${group.title} downloads (${formatSize(group.bytes)})';
+    if (!await _confirm('Delete $which?')) return;
+    await _deleteNow(group.records.map((r) => r.episodeId));
+    if (mounted) _showMessage('Deleted $summary');
   }
 
   Widget _empty() => const Center(
@@ -213,13 +324,23 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     return [
       const Divider(height: 1),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(
-          '${group.title}, ${episodeCount(group.records.length)}, '
-          '${formatSize(group.bytes)}',
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.primary,
-          ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${group.title}, ${episodeCount(group.records.length)}, '
+                '${formatSize(group.bytes)}',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _deleteAll(group),
+              child: const Text('Delete all'),
+            ),
+          ],
         ),
       ),
       for (final record in group.records)
@@ -233,11 +354,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 .positionFor(record.episodeId)
                 ?.progressLabel;
             final size = formatSize(_sizes[record.episodeId] ?? 0);
-            return ListTile(
-              title: Text(title),
-              subtitle: Text(progress == null ? size : '$size · $progress'),
-              selected: record.episodeId == currentId,
-              onTap: () => _play(group, record),
+            return Dismissible(
+              key: ValueKey(record.episodeId),
+              background: _swipeBackground(Alignment.centerLeft),
+              secondaryBackground: _swipeBackground(Alignment.centerRight),
+              onDismissed: (_) => _swipeDelete(record, title),
+              child: ListTile(
+                title: Text(title),
+                subtitle: Text(progress == null ? size : '$size · $progress'),
+                selected: record.episodeId == currentId,
+                onTap: () => _play(group, record),
+              ),
             );
           },
         ),
