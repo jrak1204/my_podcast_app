@@ -147,6 +147,26 @@ class DownloadManager extends ChangeNotifier {
     return queued;
   }
 
+  /// Starts a failed download again, from what its row remembers. Started
+  /// by hand, so it doesn't wait for Wi-Fi and reports a failure.
+  Future<bool> retry(DownloadRecord record) {
+    final prefix = '${record.feedUrl}|';
+    return start(
+      feedUrl: record.feedUrl,
+      showTitle: record.showTitle,
+      episode: Episode(
+        guid: record.episodeId.startsWith(prefix)
+            ? record.episodeId.substring(prefix.length)
+            : '',
+        title: record.episodeTitle,
+        description: '',
+        length: 0,
+        contentUrl: record.audioUrl,
+        publicationDate: record.publishedAt,
+      ),
+    );
+  }
+
   /// Fills in release dates for downloads made before the app stored them.
   /// Called when a show's feed has loaded.
   Future<void> fillReleaseDates(String feedUrl, List<Episode> episodes) async {

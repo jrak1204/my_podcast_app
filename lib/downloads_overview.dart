@@ -116,3 +116,22 @@ String downloadsSummary(int count, int bytes, {String kind = ''}) {
   final words = kind.isEmpty ? noun : '$kind $noun';
   return '$count $words (${formatSize(bytes)})';
 }
+
+/// Downloads that haven't finished: running ones first, then failed ones,
+/// each group by show title and then episode title.
+List<DownloadRecord> unfinishedDownloads(Iterable<DownloadRecord> records) {
+  int rank(DownloadRecord r) => r.status == DownloadStatus.downloading ? 0 : 1;
+  final list = records
+      .where((r) => r.status != DownloadStatus.downloaded)
+      .toList();
+  list.sort((a, b) {
+    final byStatus = rank(a).compareTo(rank(b));
+    if (byStatus != 0) return byStatus;
+    final byShow = a.showTitle.toLowerCase().compareTo(
+      b.showTitle.toLowerCase(),
+    );
+    if (byShow != 0) return byShow;
+    return a.episodeTitle.toLowerCase().compareTo(b.episodeTitle.toLowerCase());
+  });
+  return list;
+}

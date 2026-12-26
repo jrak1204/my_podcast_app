@@ -110,4 +110,15 @@ void main() {
     );
     expect(downloadsSummary(1, 2 * 1000 * 1000), "1 download (2 MB)");
   });
+
+  test("unfinished downloads: running first, then failed", () {
+    final list = unfinishedDownloads([
+      rec("b", "b1", show: "Beta", status: DownloadStatus.failed),
+      rec("a", "a1", show: "Alpha"),
+      rec("a", "a2", show: "Alpha", status: DownloadStatus.downloading),
+      rec("a", "a0", show: "Alpha", status: DownloadStatus.failed),
+      rec("b", "b2", show: "Beta", status: DownloadStatus.downloading),
+    ]);
+    expect(list.map((r) => r.episodeTitle), ["a2", "b2", "a0", "b1"]);
+  });
 }

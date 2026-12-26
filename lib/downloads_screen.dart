@@ -182,23 +182,28 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
             sizeOf: (r) => _sizes[r.episodeId] ?? 0,
           );
-          if (overview.isEmpty) return _empty();
+          final unfinished = unfinishedDownloads(
+            DownloadManager.instance.records,
+          );
+          if (overview.isEmpty && unfinished.isEmpty) return _empty();
           final played = playedDownloads(overview, _isPlayed);
           return ListView(
             children: [
-              ListTile(
-                title: Text(
-                  '${episodeCount(overview.count)}, '
-                  '${formatSize(overview.bytes)}',
-                  style: Theme.of(context).textTheme.titleMedium,
+              if (unfinished.isNotEmpty) ..._unfinishedSection(unfinished),
+              if (!overview.isEmpty)
+                ListTile(
+                  title: Text(
+                    '${episodeCount(overview.count)}, '
+                    '${formatSize(overview.bytes)}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  trailing: played.isEmpty
+                      ? null
+                      : TextButton(
+                          onPressed: () => _deletePlayed(played),
+                          child: const Text('Delete played'),
+                        ),
                 ),
-                trailing: played.isEmpty
-                    ? null
-                    : TextButton(
-                        onPressed: () => _deletePlayed(played),
-                        child: const Text('Delete played'),
-                      ),
-              ),
               for (final group in overview.shows) ..._showSection(group),
             ],
           );
@@ -206,6 +211,82 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       ),
       bottomNavigationBar: const MiniPlayer(),
     );
+  }
+
+  /// Downloads that are running or failed, above the shows.
+  List<Widget> _unfinishedSection(List<DownloadRecord> unfinished) {
+    final theme = Theme.of(context);
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Text(
+          'In progress',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
+      ),
+      for (final record in unfinished) _unfinishedRow(record),
+      const Divider(height: 1),
+    ];
+  }
+
+  Widget _unfinishedRow(DownloadRecord record) {
+    final failed = record.status == DownloadStatus.failed;
+    final progress = DownloadManager.instance.progressFor(record.episodeId);
+    final episode = _episodeFor(record.feedUrl, record.episodeId);
+    final podcast = _feeds[record.feedUrl];
+    final title = episode == null
+        ? record.episodeTitle
+        : numberedTitle(
+            episode,
+            withSeason: podcast != null && hasSeveralSeasons(podcast.episodes),
+          );
+    return ListTile(
+      title: Text(title),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(failed ? '${record.showTitle} · Failed' : record.showTitle),
+          if (!failed)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              // No number yet (waiting for Wi-Fi, or just started): moving bar.
+              child: LinearProgressIndicator(
+                value: progress == null || progress <= 0 ? null : progress,
+              ),
+            ),
+        ],
+      ),
+      trailing: failed
+          ? TextButton(
+              onPressed: () => _retry(record),
+              child: const Text('Retry'),
+            )
+          : IconButton(
+              tooltip: 'Cancel',
+              icon: const Icon(Icons.close),
+              onPressed: () => _cancel(record),
+            ),
+    );
+  }
+
+  Future<void> _retry(DownloadRecord record) async {
+    try {
+      final ok = await DownloadManager.instance.retry(record);
+      if (!ok && mounted) _showMessage('Could not start that download');
+    } catch (e) {
+      debugPrint('Retry failed: $e');
+      if (mounted) _showMessage('Could not start that download');
+    }
+  }
+
+  Future<void> _cancel(DownloadRecord record) async {
+    try {
+      await DownloadManager.instance.cancel(record.episodeId);
+    } catch (e) {
+      debugPrint('Cancel failed: $e');
+    }
   }
 
   bool _isPlayed(String episodeId) =>
