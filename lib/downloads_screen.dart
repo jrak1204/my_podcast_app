@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
 
 import 'download_manager.dart';
+import 'download_settings.dart';
 import 'downloads_overview.dart';
 import 'downloads_store.dart';
 import 'episode_label.dart';
@@ -169,6 +170,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         listenable: Listenable.merge([
           DownloadManager.instance,
           PlayerService.instance,
+          DownloadSettings.instance,
         ]),
         builder: (context, _) {
           final shows = _shows;
@@ -203,6 +205,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           onPressed: () => _deletePlayed(played),
                           child: const Text('Delete played'),
                         ),
+                ),
+              if (isOverStorageLimit(overview.bytes, _limitGb))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text(
+                    'Over your ${storageLimitLabel(_limitGb)} limit: '
+                    'auto-download is paused',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ),
               for (final group in overview.shows) ..._showSection(group),
             ],
@@ -288,6 +301,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       debugPrint('Cancel failed: $e');
     }
   }
+
+  int get _limitGb => DownloadSettings.instance.storageLimitGb;
 
   bool _isPlayed(String episodeId) =>
       PlayerService.instance.positionFor(episodeId)?.finished ?? false;

@@ -102,6 +102,12 @@ class AutoDownloader {
       podcast ??= await Feed.loadFeed(url: feedUrl);
       final downloads = DownloadManager.instance;
       final player = PlayerService.instance;
+      final limit = DownloadSettings.instance.storageLimitGb;
+      if (isOverStorageLimit(await downloads.totalBytes(), limit)) {
+        // Paused until deleting brings the total back under the limit.
+        debugPrint('Auto-download: over the $limit GB limit, paused');
+        return;
+      }
       final keep = episodesToKeep(
         podcast.episodes,
         feedUrl: feedUrl,

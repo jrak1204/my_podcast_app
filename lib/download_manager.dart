@@ -250,6 +250,15 @@ class DownloadManager extends ChangeNotifier {
   /// Every download, in any state.
   Iterable<DownloadRecord> get records => _records.values;
 
+  /// Bytes taken by every finished download.
+  Future<int> totalBytes() async {
+    var total = 0;
+    for (final r in _records.values.toList()) {
+      if (r.status == DownloadStatus.downloaded) total += await sizeOf(r);
+    }
+    return total;
+  }
+
   /// Size of a download's file in bytes; 0 if the file isn't there.
   Future<int> sizeOf(DownloadRecord record) async {
     try {

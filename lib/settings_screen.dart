@@ -88,6 +88,32 @@ class SettingsScreen extends StatelessWidget {
                 () => downloads.setDeletePlayed(on),
               ),
             ),
+            ListTile(
+              title: const Text('Storage limit'),
+              subtitle: Text(
+                downloads.storageLimitGb == 0
+                    ? 'Off'
+                    : '${storageLimitLabel(downloads.storageLimitGb)}: '
+                          'past it, auto-download pauses',
+              ),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final gb = await pickOption<int>(
+                  context: context,
+                  title: 'Storage limit',
+                  options: DownloadSettings.storageLimitChoices,
+                  current: downloads.storageLimitGb,
+                  label: storageLimitLabel,
+                );
+                if (gb == null) return;
+                await saveSetting(
+                  messenger,
+                  () => downloads.setStorageLimit(gb),
+                );
+                // Under a new, higher limit, paused shows can catch up now.
+                unawaited(AutoDownloader.instance.checkAll());
+              },
+            ),
             const _Heading('Auto-download'),
             const _AutoDownloadList(),
           ],
