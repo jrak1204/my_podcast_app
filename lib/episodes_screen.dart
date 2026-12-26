@@ -56,7 +56,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     super.initState();
     ShowsStore.changes.addListener(_checkIsMine);
     _checkIsMine();
-    DownloadManager.instance.fillReleaseDates(
+    DownloadManager.instance.fillDetails(
       widget.feedUrl,
       widget.podcast.episodes,
     );

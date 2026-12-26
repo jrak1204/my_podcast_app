@@ -14,10 +14,11 @@ import 'package:sqflite/sqflite.dart';
 ///   7 (0.6): auto-download setting on shows
 ///   8 (0.7): each show's list sort and filters
 ///   9 (0.8): ignored episodes
+///   10 (0.10): length and description on downloads
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 9;
+  static const version = 10;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -135,6 +136,11 @@ class AppDatabase {
           feed_url   TEXT NOT NULL
         )
       ''');
+    }
+    if (from < 10 && to >= 10) {
+      // For the details page and the episode list, offline.
+      await db.execute('ALTER TABLE downloads ADD COLUMN length_ms INTEGER');
+      await db.execute('ALTER TABLE downloads ADD COLUMN description TEXT');
     }
   }
 }

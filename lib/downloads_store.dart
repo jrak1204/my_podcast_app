@@ -17,6 +17,8 @@ class DownloadRecord {
     required this.status,
     this.downloadedAt,
     this.publishedAt,
+    this.length,
+    this.description,
   });
 
   final String episodeId;
@@ -35,6 +37,12 @@ class DownloadRecord {
 
   /// When the episode was released, if the feed says so.
   final DateTime? publishedAt;
+
+  /// How long the episode is, if the feed says so.
+  final Duration? length;
+
+  /// What the feed says about the episode, usually HTML.
+  final String? description;
 
   /// The identity of an episode: feed guid plus feed address, or the audio
   /// address when the feed gives the episode no guid.
@@ -57,6 +65,8 @@ class DownloadRecord {
       status: status ?? this.status,
       downloadedAt: downloadedAt ?? this.downloadedAt,
       publishedAt: publishedAt,
+      length: length,
+      description: description,
     );
   }
 
@@ -70,11 +80,14 @@ class DownloadRecord {
         'status': status.name,
         'downloaded_at': downloadedAt?.millisecondsSinceEpoch,
         'published_at': publishedAt?.millisecondsSinceEpoch,
+        'length_ms': length?.inMilliseconds,
+        'description': description,
       };
 
   factory DownloadRecord.fromRow(Map<String, Object?> row) {
     final at = row['downloaded_at'] as int?;
     final published = row['published_at'] as int?;
+    final lengthMs = row['length_ms'] as int?;
     return DownloadRecord(
       episodeId: row['episode_id'] as String,
       feedUrl: row['feed_url'] as String,
@@ -87,6 +100,8 @@ class DownloadRecord {
       publishedAt: published == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(published),
+      length: lengthMs == null ? null : Duration(milliseconds: lengthMs),
+      description: row['description'] as String?,
     );
   }
 }
@@ -144,11 +159,23 @@ class DownloadsStore {
     );
   }
 
-  static Future<void> setPublishedAt(String episodeId, DateTime date) async {
+  /// Saves what the feed says about an episode. What's null stays as it is.
+  static Future<void> setDetails(
+    String episodeId, {
+    DateTime? publishedAt,
+    Duration? length,
+    String? description,
+  }) async {
+    final values = {
+      'published_at': ?publishedAt?.millisecondsSinceEpoch,
+      'length_ms': ?length?.inMilliseconds,
+      'description': ?description,
+    };
+    if (values.isEmpty) return;
     final db = await _open();
     await db.update(
       _table,
-      {'published_at': date.millisecondsSinceEpoch},
+      values,
       where: 'episode_id = ?',
       whereArgs: [episodeId],
     );

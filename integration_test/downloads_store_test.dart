@@ -76,12 +76,33 @@ void main() {
       await DownloadsStore.setStatus(r.episodeId, DownloadStatus.downloaded);
     }
     // Filled in later, as for downloads made before dates were stored.
-    await DownloadsStore.setPublishedAt(
-        record('middle').episodeId, DateTime(2026, 2, 1));
+    await DownloadsStore.setDetails(record('middle').episodeId,
+        publishedAt: DateTime(2026, 2, 1));
     expect(
       (await DownloadsStore.forFeed(feed)).map((r) => r.episodeTitle),
       ['Episode new', 'Episode middle', 'Episode old', 'Episode undated'],
     );
+  });
+
+  test('length and description can be filled in later, one at a time',
+      () async {
+    final d = record('d', published: DateTime(2026, 1, 1));
+    await DownloadsStore.save(d);
+    expect((await DownloadsStore.find(d.episodeId))?.length, isNull);
+
+    await DownloadsStore.setDetails(d.episodeId,
+        length: const Duration(minutes: 47));
+    await DownloadsStore.setDetails(d.episodeId, description: '<p>About</p>');
+    await DownloadsStore.setDetails(d.episodeId);
+    final found = await DownloadsStore.find(d.episodeId);
+    expect(found?.length, const Duration(minutes: 47));
+    expect(found?.description, '<p>About</p>');
+    expect(found?.publishedAt, DateTime(2026, 1, 1));
+
+    // Finishing the download keeps them.
+    await DownloadsStore.setStatus(d.episodeId, DownloadStatus.downloaded);
+    expect((await DownloadsStore.find(d.episodeId))?.description,
+        '<p>About</p>');
   });
 
   test('saving the same episode again replaces it, not duplicates it',

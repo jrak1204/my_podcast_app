@@ -8,6 +8,7 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'download_settings.dart';
 import 'downloads_store.dart';
+import 'episode_description.dart';
 import 'shows_store.dart';
 
 /// Starts, tracks and cancels episode downloads, and keeps the downloads
@@ -117,6 +118,8 @@ class DownloadManager extends ChangeNotifier {
       fileName: fileName,
       status: DownloadStatus.downloading,
       publishedAt: episode.publicationDate,
+      length: episode.duration,
+      description: descriptionOf(episode),
     );
     await DownloadsStore.save(record);
     _records[episodeId] = record;
@@ -149,41 +152,58 @@ class DownloadManager extends ChangeNotifier {
 
   /// Starts a failed download again, from what its row remembers. Started
   /// by hand, so it doesn't wait for Wi-Fi and reports a failure.
-  Future<bool> retry(DownloadRecord record) {
+  Future<bool> retry(DownloadRecord record) => start(
+    feedUrl: record.feedUrl,
+    showTitle: record.showTitle,
+    episode: episodeFromRecord(record),
+  );
+
+  /// The episode a download was made from, as far as its row remembers it.
+  static Episode episodeFromRecord(DownloadRecord record) {
     final prefix = '${record.feedUrl}|';
-    return start(
-      feedUrl: record.feedUrl,
-      showTitle: record.showTitle,
-      episode: Episode(
-        guid: record.episodeId.startsWith(prefix)
-            ? record.episodeId.substring(prefix.length)
-            : '',
-        title: record.episodeTitle,
-        description: '',
-        length: 0,
-        contentUrl: record.audioUrl,
-        publicationDate: record.publishedAt,
-      ),
+    return Episode(
+      // Recover the guid from the episode ID, so the ID works out the same
+      // and the rows find their downloads.
+      guid: record.episodeId.startsWith(prefix)
+          ? record.episodeId.substring(prefix.length)
+          : '',
+      title: record.episodeTitle,
+      description: record.description ?? '',
+      length: 0,
+      contentUrl: record.audioUrl,
+      publicationDate: record.publishedAt,
+      duration: record.length,
     );
   }
 
-  /// Fills in release dates for downloads made before the app stored them.
+  /// Fills in what downloads made by older versions of the app don't have:
+  /// release date (before 0.4), length and description (before 0.10).
   /// Called when a show's feed has loaded.
-  Future<void> fillReleaseDates(String feedUrl, List<Episode> episodes) async {
+  Future<void> fillDetails(String feedUrl, List<Episode> episodes) async {
     try {
       for (final episode in episodes) {
-        final date = episode.publicationDate;
         final id = episodeIdFor(feedUrl, episode);
         final record = _records[id];
-        if (date == null || record == null || record.publishedAt != null) {
-          continue;
-        }
-        await DownloadsStore.setPublishedAt(id, date);
+        if (record == null) continue;
+        final date = record.publishedAt == null
+            ? episode.publicationDate
+            : null;
+        final length = record.length == null ? episode.duration : null;
+        final description = record.description == null
+            ? descriptionOf(episode)
+            : null;
+        if (date == null && length == null && description == null) continue;
+        await DownloadsStore.setDetails(
+          id,
+          publishedAt: date,
+          length: length,
+          description: description,
+        );
         final fresh = await DownloadsStore.find(id);
         if (fresh != null) _records[id] = fresh;
       }
     } catch (e) {
-      debugPrint('Could not save release dates: $e');
+      debugPrint('Could not save episode details: $e');
     }
   }
 
@@ -195,25 +215,11 @@ class DownloadManager extends ChangeNotifier {
         .where((r) => r.status == DownloadStatus.downloaded)
         .toList();
     if (downloaded.isEmpty) return null;
-    final prefix = '$feedUrl|';
     return Podcast(
       url: feedUrl,
       title: show.title,
       image: show.artworkUrl,
-      episodes: [
-        for (final r in downloaded)
-          Episode(
-            // Recover the guid from the episode ID, so the ID works out the
-            // same and the rows find their downloads.
-            guid: r.episodeId.startsWith(prefix)
-                ? r.episodeId.substring(prefix.length)
-                : '',
-            title: r.episodeTitle,
-            description: '',
-            length: 0,
-            contentUrl: r.audioUrl,
-          ),
-      ],
+      episodes: downloaded.map(episodeFromRecord).toList(),
     );
   }
 
