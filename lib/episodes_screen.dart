@@ -8,6 +8,7 @@ import 'download_manager.dart';
 import 'downloads_store.dart';
 import 'episode_filter.dart';
 import 'episode_label.dart';
+import 'episode_notes.dart';
 import 'episode_order.dart';
 import 'episode_search.dart';
 import 'ignore_action.dart';
@@ -555,14 +556,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
           itemBuilder: (context, index) {
             final episode = episodes[index];
             final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
-            // "23 min left" / "Played" and "Ignored"; nothing for new ones.
-            final notes = [
-              ?PlayerService.instance.positionFor(id)?.progressLabel,
-              if (IgnoredEpisodes.instance.isIgnored(id)) 'Ignored',
-            ];
+            final notes = episodeNotes(widget.feedUrl, episode);
             return ListTile(
               title: Text(numberedTitle(episode, withSeason: withSeason)),
-              subtitle: notes.isEmpty ? null : Text(notes.join(' · ')),
+              subtitle: notes.isEmpty ? null : Text(notes),
               selected: id == currentId,
               trailing: _downloadButton(episode),
               onTap: () => _play(episode),

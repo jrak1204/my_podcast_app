@@ -9,7 +9,7 @@ See when an episode came out and how long it is, and read what it's about. Build
 - In a show's list: "Oct 15, 2019 · 47 min", then today's notes: "· 23 min left", "· Played", "· Ignored".
 - The date is in the phone's time zone. Length is in whole minutes, as "min left" is.
 - A date or length the feed doesn't give is left out.
-- The length is the feed's. The real one can differ a little, because of inserted ads.
+- The length is the audio's own once the episode has been played, and the feed's until then. Feeds often leave out the ads, which gave rows like "58 min · 59 min left".
 
 ## The details page
 
