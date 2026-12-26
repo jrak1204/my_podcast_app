@@ -9,6 +9,8 @@ import 'downloads_store.dart';
 import 'episode_filter.dart';
 import 'episode_label.dart';
 import 'episode_order.dart';
+import 'ignore_action.dart';
+import 'ignored_episodes.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
@@ -229,18 +231,19 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   }
 
   /// Long-press menu: put the episode in the queue.
+  /// The menu shown by long-pressing an episode: queue it, or ignore it.
   Future<void> _showQueueActions(Episode episode) async {
     final item = QueuedEpisode.from(
       feedUrl: widget.feedUrl,
       podcast: widget.podcast,
       episode: episode,
     );
+    final episodeId = DownloadManager.episodeIdFor(widget.feedUrl, episode);
     // No audio, or it's playing now: nothing to queue.
-    if (item == null ||
-        PlayerService.instance.current?.episodeId == item.episodeId) {
-      return;
-    }
-    final place = await showModalBottomSheet<QueuePlace>(
+    final queueable =
+        item != null && PlayerService.instance.current?.episodeId != episodeId;
+    // A QueuePlace, or false for Ignore / Stop ignoring.
+    final choice = await showModalBottomSheet<Object>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -248,21 +251,41 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
           children: [
             ListTile(title: Text(episode.title)),
             const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.playlist_play),
-              title: const Text('Play next'),
-              onTap: () => Navigator.of(context).pop(QueuePlace.next),
-            ),
-            ListTile(
-              leading: const Icon(Icons.playlist_add),
-              title: const Text('Add to queue'),
-              onTap: () => Navigator.of(context).pop(QueuePlace.last),
+            if (queueable) ...[
+              ListTile(
+                leading: const Icon(Icons.playlist_play),
+                title: const Text('Play next'),
+                onTap: () => Navigator.of(context).pop(QueuePlace.next),
+              ),
+              ListTile(
+                leading: const Icon(Icons.playlist_add),
+                title: const Text('Add to queue'),
+                onTap: () => Navigator.of(context).pop(QueuePlace.last),
+              ),
+            ],
+            ignoreMenuTile(
+              episodeId,
+              onTap: () => Navigator.of(context).pop(false),
             ),
           ],
         ),
       ),
     );
-    if (place == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    if (choice == false) {
+      await toggleIgnore(
+        context,
+        feedUrl: widget.feedUrl,
+        episodeId: episodeId,
+        title: numberedTitle(
+          episode,
+          withSeason: hasSeveralSeasons(widget.podcast.episodes),
+        ),
+      );
+      return;
+    }
+    final place = choice as QueuePlace;
+    if (item == null) return;
     // Queued episodes are reached through their show, so queuing adds it.
     if (_isMine != true && !await _addShow()) return;
     try {
@@ -456,6 +479,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       listenable: Listenable.merge([
         DownloadManager.instance,
         PlayerService.instance,
+        IgnoredEpisodes.instance,
       ]),
       builder: (context, _) {
         final currentId = PlayerService.instance.current?.episodeId;
@@ -465,13 +489,14 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
           itemBuilder: (context, index) {
             final episode = episodes[index];
             final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
-            final progress = PlayerService.instance
-                .positionFor(id)
-                ?.progressLabel;
+            // "23 min left" / "Played" and "Ignored"; nothing for new ones.
+            final notes = [
+              ?PlayerService.instance.positionFor(id)?.progressLabel,
+              if (IgnoredEpisodes.instance.isIgnored(id)) 'Ignored',
+            ];
             return ListTile(
               title: Text(numberedTitle(episode, withSeason: withSeason)),
-              // "23 min left" / "Played"; nothing for new episodes.
-              subtitle: progress == null ? null : Text(progress),
+              subtitle: notes.isEmpty ? null : Text(notes.join(' · ')),
               selected: id == currentId,
               trailing: _downloadButton(episode),
               onTap: () => _play(episode),

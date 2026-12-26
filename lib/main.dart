@@ -6,6 +6,7 @@ import 'auto_download.dart';
 import 'download_manager.dart';
 import 'download_settings.dart';
 import 'home_screen.dart';
+import 'ignored_episodes.dart';
 import 'playback_settings.dart';
 import 'player_service.dart';
 import 'up_next.dart';
@@ -28,6 +29,11 @@ Future<void> main() async {
     await UpNext.instance.load();
   } catch (e) {
     debugPrint('Could not read the queue: $e');
+  }
+  try {
+    await IgnoredEpisodes.instance.load();
+  } catch (e) {
+    debugPrint('Could not read ignored episodes: $e');
   }
   void showMessage(String message) {
     messengerKey.currentState

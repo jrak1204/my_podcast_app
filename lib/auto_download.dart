@@ -6,12 +6,13 @@ import 'package:podcast_search/podcast_search.dart';
 import 'download_manager.dart';
 import 'download_settings.dart';
 import 'episode_order.dart';
+import 'ignored_episodes.dart';
 import 'downloads_store.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
 
 /// The episodes a show set to [count] keeps downloaded: the first [count]
-/// unplayed episodes with audio, in release order ([order] says which end
+/// unplayed episodes with audio that you haven't ignored, in release order ([order] says which end
 /// comes first). Episodes without a release date come last, in list order.
 List<Episode> episodesToKeep(
   List<Episode> episodes, {
@@ -19,13 +20,18 @@ List<Episode> episodesToKeep(
   required int count,
   required ReleaseOrder order,
   required bool Function(String episodeId) isPlayed,
+  bool Function(String episodeId)? isIgnored,
 }) {
   if (count <= 0) return const [];
+  bool wanted(Episode episode) {
+    if ((episode.contentUrl ?? '').isEmpty) return false;
+    final id = DownloadManager.episodeIdFor(feedUrl, episode);
+    return !isPlayed(id) && !(isIgnored?.call(id) ?? false);
+  }
+
   final unplayed = [
     for (final episode in episodes)
-      if ((episode.contentUrl ?? '').isNotEmpty &&
-          !isPlayed(DownloadManager.episodeIdFor(feedUrl, episode)))
-        episode,
+      if (wanted(episode)) episode,
   ];
   return inReleaseOrder(unplayed, order).take(count).toList();
 }
@@ -114,6 +120,7 @@ class AutoDownloader {
         count: show.autoDownload,
         order: show.autoDownloadOrder,
         isPlayed: (id) => player.positionFor(id)?.finished ?? false,
+        isIgnored: IgnoredEpisodes.instance.isIgnored,
       );
       for (final episode in keep) {
         final id = DownloadManager.episodeIdFor(feedUrl, episode);

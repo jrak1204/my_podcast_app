@@ -1,4 +1,5 @@
 import 'download_manager.dart';
+import 'ignored_episodes.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
 import 'up_next.dart';
@@ -12,6 +13,7 @@ Future<void> removeShow(String feedUrl) async {
   await PlayerService.instance.stopIfFromFeed(feedUrl);
   await UpNext.instance.removeShow(feedUrl);
   await DownloadManager.instance.deleteForFeed(feedUrl);
+  await IgnoredEpisodes.instance.removeShow(feedUrl);
   await ShowsStore.delete(feedUrl);
 }
 

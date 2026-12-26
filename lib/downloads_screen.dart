@@ -9,6 +9,8 @@ import 'downloads_overview.dart';
 import 'downloads_store.dart';
 import 'episode_label.dart';
 import 'episode_order.dart';
+import 'ignore_action.dart';
+import 'ignored_episodes.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
@@ -171,6 +173,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           DownloadManager.instance,
           PlayerService.instance,
           DownloadSettings.instance,
+          IgnoredEpisodes.instance,
         ]),
         builder: (context, _) {
           final shows = _shows;
@@ -300,6 +303,33 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     } catch (e) {
       debugPrint('Cancel failed: $e');
     }
+  }
+
+  /// Long-press menu on a download: Ignore, or Stop ignoring.
+  Future<void> _showRowActions(DownloadRecord record, String title) async {
+    final chosen = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: Text(title)),
+            const Divider(height: 1),
+            ignoreMenuTile(
+              record.episodeId,
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != true || !mounted) return;
+    await toggleIgnore(
+      context,
+      feedUrl: record.feedUrl,
+      episodeId: record.episodeId,
+      title: title,
+    );
   }
 
   int get _limitGb => DownloadSettings.instance.storageLimitGb;
@@ -446,10 +476,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             final title = episode == null
                 ? record.episodeTitle
                 : numberedTitle(episode, withSeason: withSeason);
-            final progress = PlayerService.instance
-                .positionFor(record.episodeId)
-                ?.progressLabel;
-            final size = formatSize(_sizes[record.episodeId] ?? 0);
+            final notes = [
+              formatSize(_sizes[record.episodeId] ?? 0),
+              ?PlayerService.instance
+                  .positionFor(record.episodeId)
+                  ?.progressLabel,
+              if (IgnoredEpisodes.instance.isIgnored(record.episodeId))
+                'Ignored',
+            ];
             return Dismissible(
               key: ValueKey(record.episodeId),
               background: _swipeBackground(Alignment.centerLeft),
@@ -457,9 +491,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               onDismissed: (_) => _swipeDelete(record, title),
               child: ListTile(
                 title: Text(title),
-                subtitle: Text(progress == null ? size : '$size · $progress'),
+                subtitle: Text(notes.join(' · ')),
                 selected: record.episodeId == currentId,
                 onTap: () => _play(group, record),
+                onLongPress: () => _showRowActions(record, title),
               ),
             );
           },

@@ -12,10 +12,12 @@ import 'package:sqflite/sqflite.dart';
 ///   5 (0.4): release date on downloads
 ///   6 (0.5): queue
 ///   7 (0.6): auto-download setting on shows
+///   8 (0.7): each show's list sort and filters
+///   9 (0.8): ignored episodes
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 8;
+  static const version = 9;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -124,6 +126,15 @@ class AppDatabase {
         "ALTER TABLE shows ADD COLUMN list_filters TEXT NOT NULL DEFAULT ''",
       );
       await db.execute('ALTER TABLE shows ADD COLUMN list_season INTEGER');
+    }
+    if (from < 9 && to >= 9) {
+      // Episodes you've ignored, which auto-download skips (0.8).
+      await db.execute('''
+        CREATE TABLE ignored_episodes (
+          episode_id TEXT PRIMARY KEY,
+          feed_url   TEXT NOT NULL
+        )
+      ''');
     }
   }
 }

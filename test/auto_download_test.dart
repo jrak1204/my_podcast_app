@@ -29,13 +29,20 @@ void main() {
     int count, {
     ReleaseOrder order = ReleaseOrder.oldestFirst,
     Set<String> played = const {},
+    Set<String> ignored = const {},
   }) => episodesToKeep(
     episodes,
     feedUrl: feed,
     count: count,
     order: order,
     isPlayed: (id) => played.contains(id.substring('$feed|'.length)),
+    isIgnored: (id) => ignored.contains(id.substring('$feed|'.length)),
   ).map((e) => e.guid).toList();
+
+  test('ignored episodes are skipped and the next one taken', () {
+    expect(keep(list, 3, ignored: {'b'}), ['a', 'c', 'd']);
+    expect(keep(list, 2, played: {'a'}, ignored: {'b'}), ['c', 'd']);
+  });
 
   test('oldest first takes the oldest unplayed', () {
     expect(keep(list, 3), ['a', 'b', 'c']);
