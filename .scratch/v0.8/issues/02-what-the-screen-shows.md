@@ -1,7 +1,7 @@
 # What the Downloads screen shows
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ How is the list laid out?
 ## Notes
 
 - Sizes come from the files on the phone, so they're exact.
+
+## Answer
+
+Option 1 (John, 2026-12-26: "all 1's except for E").

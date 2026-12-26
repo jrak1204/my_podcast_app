@@ -18,17 +18,17 @@ A spec for version 0.8 of the podcast app: one screen that lists every download,
 
 ## Decisions so far
 
-_None yet: tickets 01 to 06 are open for John._
+- [Where the screen opens from](issues/01-where-the-screen-opens-from.md): a download icon on the Home top bar, next to the queue.
+- [What the screen shows](issues/02-what-the-screen-shows.md): grouped by show, with sizes and a total at the top.
+- [How to delete](issues/03-how-to-delete.md): swipe with Undo, plus "Delete played" and "Delete all" for each show.
+- [The storage limit](issues/04-the-storage-limit.md): off by default; past it auto-download pauses and nothing is deleted.
+- [Deleting an episode auto-download wants](issues/05-deleting-an-episode-auto-download-wants.md): it comes back as today, plus a way to ignore an episode (John). What "ignore" protects against is still open.
+- [Downloads in progress and failed](issues/06-downloads-in-progress-and-failed.md): a section at the top with progress, Cancel and Retry.
+- Written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [Where the screen opens from](issues/01-where-the-screen-opens-from.md)
-- [What the screen shows](issues/02-what-the-screen-shows.md)
-- [How to delete](issues/03-how-to-delete.md)
-- [The storage limit](issues/04-the-storage-limit.md)
-- [Deleting an episode auto-download wants](issues/05-deleting-an-episode-auto-download-wants.md)
-- [Downloads in progress and failed](issues/06-downloads-in-progress-and-failed.md)
-- Then: write the 0.8 spec.
+- What an ignored episode is protected from (ticket 05): waiting on John.
 
 ## Out of scope (later versions)
 

@@ -1,7 +1,7 @@
 # How to delete from the Downloads screen
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ What ways to delete does the screen offer?
 ## Notes
 
 - Deleting a download never deletes the episode or where you stopped in it; it can be downloaded again from the show.
+
+## Answer
+
+Option 1 (John, 2026-12-26: "all 1's except for E").

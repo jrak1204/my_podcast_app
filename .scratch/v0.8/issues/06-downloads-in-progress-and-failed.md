@@ -1,7 +1,7 @@
 # Downloads in progress and failed
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -15,3 +15,7 @@ Does the Downloads screen show downloads that haven't finished?
 ## Notes
 
 - Auto-downloads that fail are quiet today (0.6), and retried at the next check. Option 1 is the only place you'd see them.
+
+## Answer
+
+Option 1 (John, 2026-12-26: "all 1's except for E").

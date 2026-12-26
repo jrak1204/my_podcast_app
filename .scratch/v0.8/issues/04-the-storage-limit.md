@@ -1,7 +1,7 @@
 # The storage limit
 
 Type: grilling
-Status: open
+Status: resolved
 
 ## Question
 
@@ -16,3 +16,7 @@ What happens when downloads reach a size John has set?
 ## Notes
 
 - With "Delete played downloads" on (the default), played episodes are already gone, so option 2 would mostly be deleting unplayed ones.
+
+## Answer
+
+Option 1 (John, 2026-12-26: "all 1's except for E").
