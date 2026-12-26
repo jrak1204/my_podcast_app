@@ -21,14 +21,15 @@ A spec for version 0.10 of the podcast app: see each episode's release date and 
 
 ## Decisions so far
 
-_None yet: waiting for John._
+- [Opening the page](issues/01-opening-the-page.md): tapping still plays; "Details" in the long-press menu (John).
+- [How the description looks](issues/02-how-the-description-looks.md): formatted, links open in the browser; two new packages.
+- [Details offline](issues/03-details-offline.md): length and description are saved with each download (database version 10).
+- [Where else the page opens from](issues/04-where-else-it-opens-from.md): the full player, by tapping the title.
+- Written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [Opening the page](issues/01-opening-the-page.md)
-- [How the description looks](issues/02-how-the-description-looks.md)
-- [Details offline](issues/03-details-offline.md)
-- [Where else the page opens from](issues/04-where-else-it-opens-from.md)
+_Nothing left: the way is clear._
 
 ## Out of scope (later versions)
 
