@@ -227,6 +227,20 @@ class DownloadManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Every download, in any state.
+  Iterable<DownloadRecord> get records => _records.values;
+
+  /// Size of a download's file in bytes; 0 if the file isn't there.
+  Future<int> sizeOf(DownloadRecord record) async {
+    try {
+      final file = await _fileFor(record);
+      return await file.exists() ? await file.length() : 0;
+    } catch (e) {
+      debugPrint('Could not read a download size: $e');
+      return 0;
+    }
+  }
+
   /// Downloads of one show, in any state.
   List<DownloadRecord> recordsForFeed(String feedUrl) =>
       _records.values.where((r) => r.feedUrl == feedUrl).toList();

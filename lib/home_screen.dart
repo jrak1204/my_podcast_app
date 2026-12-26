@@ -3,6 +3,7 @@ import 'package:podcast_search/podcast_search.dart';
 
 import 'add_podcast_screen.dart';
 import 'download_manager.dart';
+import 'downloads_screen.dart';
 import 'downloads_store.dart';
 import 'episodes_screen.dart';
 import 'mini_player.dart';
@@ -162,6 +163,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     Navigator.of(context).push(UpNextScreen.route()),
               );
             },
+          ),
+          IconButton(
+            tooltip: 'Downloads',
+            icon: const Icon(Icons.download_for_offline_outlined),
+            onPressed: () =>
+                Navigator.of(context).push(DownloadsScreen.route()),
           ),
           IconButton(
             tooltip: 'Settings',
