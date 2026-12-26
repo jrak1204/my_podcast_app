@@ -9,6 +9,7 @@ import 'downloads_store.dart';
 import 'episode_filter.dart';
 import 'episode_label.dart';
 import 'episode_order.dart';
+import 'episode_search.dart';
 import 'ignore_action.dart';
 import 'ignored_episodes.dart';
 import 'mini_player.dart';
@@ -44,6 +45,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   Set<EpisodeFilter> _filters = {};
   int? _season;
 
+  /// What's in the search box. Null while you're not searching.
+  String? _query;
+  final _searchBox = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -58,6 +63,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
   @override
   void dispose() {
     ShowsStore.changes.removeListener(_checkIsMine);
+    _searchBox.dispose();
     super.dispose();
   }
 
@@ -138,6 +144,11 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
         debugPrint('Could not save the filters: $e');
       }),
     );
+  }
+
+  void _closeSearch() {
+    _searchBox.clear();
+    setState(() => _query = null);
   }
 
   /// What the filter chips need to know about an episode.
@@ -230,7 +241,6 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     await DownloadManager.instance.delete(episodeId);
   }
 
-  /// Long-press menu: put the episode in the queue.
   /// The menu shown by long-pressing an episode: queue it, or ignore it.
   Future<void> _showQueueActions(Episode episode) async {
     final item = QueuedEpisode.from(
@@ -363,10 +373,36 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
         ? _season
         : null;
     final sorted = inReleaseOrder(all, _sort);
-    return Scaffold(
+    final query = _query;
+    final screen = Scaffold(
       appBar: AppBar(
-        title: Text(widget.podcast.title ?? 'Episodes'),
+        leading: query == null ? null : BackButton(onPressed: _closeSearch),
+        title: query == null
+            ? Text(widget.podcast.title ?? 'Episodes')
+            : TextField(
+                controller: _searchBox,
+                autofocus: true,
+                autocorrect: false,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  hintText: 'Search episodes',
+                  border: InputBorder.none,
+                ),
+                onChanged: (text) => setState(() => _query = text),
+              ),
         actions: [
+          if (query != null)
+            IconButton(
+              tooltip: 'Close search',
+              icon: const Icon(Icons.close),
+              onPressed: _closeSearch,
+            )
+          else if (all.isNotEmpty)
+            IconButton(
+              tooltip: 'Search episodes',
+              icon: const Icon(Icons.search),
+              onPressed: () => setState(() => _query = ''),
+            ),
           PopupMenuButton<ReleaseOrder>(
             icon: const Icon(Icons.sort),
             tooltip: 'Sort',
@@ -396,7 +432,9 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                 ),
               ),
             ),
-          if (_isMine != null && all.isNotEmpty) _filterBar(seasons, season),
+          // Searching looks through every episode, so the filters step aside.
+          if (_isMine != null && all.isNotEmpty && query == null)
+            _filterBar(seasons, season),
           Expanded(
             // Wait for your saved sort and filters, so the list doesn't jump.
             child: _isMine == null
@@ -410,6 +448,22 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                       PlayerService.instance,
                     ]),
                     builder: (context, _) {
+                      final withSeason = seasons.length > 1;
+                      if (query != null) {
+                        final found = searchEpisodes(
+                          sorted,
+                          query,
+                          withSeason: withSeason,
+                        );
+                        return found.isEmpty
+                            ? Center(
+                                child: Text(
+                                  'No episodes match "${query.trim()}"',
+                                  textAlign: TextAlign.center,
+                                ),
+                              )
+                            : _episodeList(found, withSeason: withSeason);
+                      }
                       final shown = filterEpisodes(
                         sorted,
                         filters: _filters,
@@ -418,13 +472,21 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
                       );
                       return shown.isEmpty
                           ? _noMatches()
-                          : _episodeList(shown, withSeason: seasons.length > 1);
+                          : _episodeList(shown, withSeason: withSeason);
                     },
                   ),
           ),
         ],
       ),
       bottomNavigationBar: const MiniPlayer(),
+    );
+    // The phone's back button closes the search before it leaves the show.
+    return PopScope(
+      canPop: query == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: screen,
     );
   }
 
@@ -484,6 +546,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
       builder: (context, _) {
         final currentId = PlayerService.instance.current?.episodeId;
         return ListView.separated(
+          // Each search starts at the top, and closing it brings the list back
+          // to where you were.
+          key: PageStorageKey('episodes ${_query?.trim() ?? '(all)'}'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           itemCount: episodes.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, index) {
