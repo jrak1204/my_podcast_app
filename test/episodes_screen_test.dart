@@ -39,7 +39,13 @@ void main() {
       title: 'My Show',
       episodes: [
         for (final title in ['Neon Moss', 'Dollitics'])
-          Episode(guid: title, title: title, description: '', length: 0),
+          Episode(
+            guid: title,
+            title: title,
+            description: '<p>About <b>$title</b></p>',
+            length: 0,
+            contentUrl: 'https://example.test/$title.mp3',
+          ),
       ],
     );
     await tester.pumpWidget(
@@ -107,5 +113,23 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('Details in the long-press menu opens the description', (
+    tester,
+  ) async {
+    await openShow(tester);
+    await tester.longPress(find.text('Neon Moss'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text('My Show'), findsOneWidget);
+    expect(find.text('Play'), findsOneWidget);
+    expect(find.text('Add to queue'), findsOneWidget);
+    expect(find.byTooltip('Download'), findsOneWidget);
+    expect(
+      find.textContaining('About Neon Moss', findRichText: true),
+      findsOneWidget,
+    );
   });
 }

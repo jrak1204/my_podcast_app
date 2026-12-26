@@ -6,6 +6,7 @@ import 'package:podcast_search/podcast_search.dart';
 import 'auto_download.dart';
 import 'download_manager.dart';
 import 'downloads_store.dart';
+import 'episode_details_screen.dart';
 import 'episode_filter.dart';
 import 'episode_label.dart';
 import 'episode_notes.dart';
@@ -242,7 +243,8 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     await DownloadManager.instance.delete(episodeId);
   }
 
-  /// The menu shown by long-pressing an episode: queue it, or ignore it.
+  /// The menu shown by long-pressing an episode: queue it, read about it, or
+  /// ignore it.
   Future<void> _showQueueActions(Episode episode) async {
     final item = QueuedEpisode.from(
       feedUrl: widget.feedUrl,
@@ -253,8 +255,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     // No audio, or it's playing now: nothing to queue.
     final queueable =
         item != null && PlayerService.instance.current?.episodeId != episodeId;
-    // A QueuePlace, or false for Ignore / Stop ignoring.
-    final choice = await showModalBottomSheet<Object>(
+    final choice = await showModalBottomSheet<_MenuChoice>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -266,36 +267,86 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
               ListTile(
                 leading: const Icon(Icons.playlist_play),
                 title: const Text('Play next'),
-                onTap: () => Navigator.of(context).pop(QueuePlace.next),
+                onTap: () => Navigator.of(context).pop(_MenuChoice.playNext),
               ),
               ListTile(
                 leading: const Icon(Icons.playlist_add),
                 title: const Text('Add to queue'),
-                onTap: () => Navigator.of(context).pop(QueuePlace.last),
+                onTap: () => Navigator.of(context).pop(_MenuChoice.addToQueue),
               ),
             ],
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Details'),
+              onTap: () => Navigator.of(context).pop(_MenuChoice.details),
+            ),
             ignoreMenuTile(
               episodeId,
-              onTap: () => Navigator.of(context).pop(false),
+              onTap: () => Navigator.of(context).pop(_MenuChoice.ignore),
             ),
           ],
         ),
       ),
     );
     if (choice == null || !mounted) return;
-    if (choice == false) {
-      await toggleIgnore(
-        context,
-        feedUrl: widget.feedUrl,
-        episodeId: episodeId,
-        title: numberedTitle(
-          episode,
-          withSeason: hasSeveralSeasons(widget.podcast.episodes),
-        ),
-      );
-      return;
+    switch (choice) {
+      case _MenuChoice.playNext:
+        await _addToQueue(episode, QueuePlace.next);
+      case _MenuChoice.addToQueue:
+        await _addToQueue(episode, QueuePlace.last);
+      case _MenuChoice.details:
+        _openDetails(episode);
+      case _MenuChoice.ignore:
+        await toggleIgnore(
+          context,
+          feedUrl: widget.feedUrl,
+          episodeId: episodeId,
+          title: numberedTitle(
+            episode,
+            withSeason: hasSeveralSeasons(widget.podcast.episodes),
+          ),
+        );
     }
-    final place = choice as QueuePlace;
+  }
+
+  void _openDetails(Episode episode) {
+    final hasAudio = episode.contentUrl?.isNotEmpty ?? false;
+    final id = DownloadManager.episodeIdFor(widget.feedUrl, episode);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EpisodeDetailsScreen(
+          podcast: widget.podcast,
+          feedUrl: widget.feedUrl,
+          episode: episode,
+          actions: () => [
+            if (hasAudio) ...[
+              FilledButton.icon(
+                onPressed: () => _play(episode),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Play'),
+              ),
+              // Already playing: nothing to queue.
+              if (PlayerService.instance.current?.episodeId != id)
+                TextButton.icon(
+                  onPressed: () => _addToQueue(episode, QueuePlace.last),
+                  icon: const Icon(Icons.playlist_add),
+                  label: const Text('Add to queue'),
+                ),
+              _downloadButton(episode),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Puts an episode in the queue.
+  Future<void> _addToQueue(Episode episode, QueuePlace place) async {
+    final item = QueuedEpisode.from(
+      feedUrl: widget.feedUrl,
+      podcast: widget.podcast,
+      episode: episode,
+    );
     if (item == null) return;
     // Queued episodes are reached through their show, so queuing adds it.
     if (_isMine != true && !await _addShow()) return;
@@ -571,3 +622,6 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     );
   }
 }
+
+/// What you can pick from an episode's long-press menu.
+enum _MenuChoice { playNext, addToQueue, details, ignore }
