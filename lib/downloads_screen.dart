@@ -11,6 +11,7 @@ import 'episode_label.dart';
 import 'episode_order.dart';
 import 'ignore_action.dart';
 import 'ignored_episodes.dart';
+import 'feed_loader.dart';
 import 'mini_player.dart';
 import 'player_service.dart';
 import 'shows_store.dart';
@@ -99,7 +100,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       return;
     }
     try {
-      final podcast = await Feed.loadFeed(url: feedUrl);
+      final podcast = await loadFeed(feedUrl);
       if (mounted) setState(() => _feeds[feedUrl] = podcast);
     } catch (e) {
       debugPrint('Could not load ${show.title} for its labels: $e');

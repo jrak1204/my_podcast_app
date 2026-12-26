@@ -6,6 +6,7 @@ import 'download_manager.dart';
 import 'downloads_screen.dart';
 import 'downloads_store.dart';
 import 'episodes_screen.dart';
+import 'feed_loader.dart';
 import 'mini_player.dart';
 import 'remove_show.dart';
 import 'settings_screen.dart';
@@ -66,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _onOpenShow(Show show) async {
     setState(() => _opening = true);
     try {
-      final podcast = await Feed.loadFeed(url: show.feedUrl);
+      final podcast = await loadFeed(show.feedUrl);
       await ShowsStore.refresh(Show.fromPodcast(podcast, show.feedUrl));
       if (!mounted) return;
       setState(() => _opening = false);

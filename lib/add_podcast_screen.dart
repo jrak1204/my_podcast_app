@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:podcast_search/podcast_search.dart';
 
 import 'episodes_screen.dart';
+import 'feed_loader.dart';
 import 'mini_player.dart';
 import 'network.dart';
 import 'podcast_directory.dart';
@@ -67,7 +67,7 @@ class _AddPodcastScreenState extends State<AddPodcastScreen> {
   Future<void> _openFeed(String feedUrl) async {
     setState(() => _opening = true);
     try {
-      final podcast = await Feed.loadFeed(url: feedUrl);
+      final podcast = await loadFeed(feedUrl);
       // Nothing is added here: the episodes screen has an Add button.
       await ShowsStore.refresh(Show.fromPodcast(podcast, feedUrl));
       if (!mounted) return;

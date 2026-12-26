@@ -6,6 +6,7 @@ import 'package:podcast_search/podcast_search.dart';
 import 'download_manager.dart';
 import 'download_settings.dart';
 import 'episode_order.dart';
+import 'feed_loader.dart';
 import 'ignored_episodes.dart';
 import 'downloads_store.dart';
 import 'player_service.dart';
@@ -105,7 +106,7 @@ class AutoDownloader {
       final show = await ShowsStore.find(feedUrl);
       if (show == null || show.autoDownload == 0) return;
       debugPrint('Auto-download: checking ${show.title}');
-      podcast ??= await Feed.loadFeed(url: feedUrl);
+      podcast ??= await loadFeed(feedUrl);
       final downloads = DownloadManager.instance;
       final player = PlayerService.instance;
       final limit = DownloadSettings.instance.storageLimitGb;
