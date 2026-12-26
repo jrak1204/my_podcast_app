@@ -21,14 +21,15 @@ A spec for version 0.9 of the podcast app: search inside a show's episode list, 
 
 ## Decisions so far
 
-_None yet: waiting for John._
+- [Where search opens](issues/01-where-search-opens.md): a magnifier icon in the show's top bar.
+- [What search looks at](issues/02-what-search-looks-at.md): the title and its label.
+- [Search and the filters](issues/03-search-and-the-filters.md): search ignores the filters and season; they come back afterwards.
+- [What the labels change](issues/04-what-the-labels-change.md): labels only, nothing else changes.
+- Written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [Where search opens](issues/01-where-search-opens.md)
-- [What search looks at](issues/02-what-search-looks-at.md)
-- [Search and the filters](issues/03-search-and-the-filters.md)
-- [What the labels change](issues/04-what-the-labels-change.md)
+_Nothing left: the way is clear._
 
 ## Out of scope (later versions)
 
