@@ -15,10 +15,11 @@ import 'package:sqflite/sqflite.dart';
 ///   8 (0.7): each show's list sort and filters
 ///   9 (0.8): ignored episodes
 ///   10 (0.10): length and description on downloads
+///   11 (1.0): ad skipping per show, and the ads found in each download
 class AppDatabase {
   AppDatabase._();
 
-  static const version = 10;
+  static const version = 11;
   static Database? _db;
 
   static Future<Database> open() async {
@@ -141,6 +142,21 @@ class AppDatabase {
       // For the details page and the episode list, offline.
       await db.execute('ALTER TABLE downloads ADD COLUMN length_ms INTEGER');
       await db.execute('ALTER TABLE downloads ADD COLUMN description TEXT');
+    }
+    if (from < 11 && to >= 11) {
+      // Off for every show until you switch it on.
+      await db.execute(
+        'ALTER TABLE shows ADD COLUMN skip_ads INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute('''
+        CREATE TABLE ad_checks (
+          episode_id TEXT PRIMARY KEY,
+          state      TEXT NOT NULL,
+          ads        TEXT,
+          failures   INTEGER NOT NULL DEFAULT 0,
+          work       TEXT
+        )
+      ''');
     }
   }
 }

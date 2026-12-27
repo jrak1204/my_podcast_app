@@ -35,6 +35,7 @@ class Show {
     this.listSort = ReleaseOrder.oldestFirst,
     this.listFilters = const {},
     this.listSeason,
+    this.skipAds = false,
   });
 
   /// The numbers of episodes you can choose to keep downloaded; 0 is Off.
@@ -57,6 +58,9 @@ class Show {
   final Set<EpisodeFilter> listFilters;
   final int? listSeason;
 
+  /// Whether ads in this show's downloads are found and skipped.
+  final bool skipAds;
+
   /// Such as "5 episodes, oldest first", or "Off".
   String get autoDownloadLabel =>
       autoDownloadSummary(autoDownload, autoDownloadOrder);
@@ -76,6 +80,7 @@ class Show {
     listSort: ReleaseOrder.parse(row['list_sort']),
     listFilters: EpisodeFilter.parseAll(row['list_filters']),
     listSeason: row['list_season'] as int?,
+    skipAds: row['skip_ads'] == 1,
   );
 
   /// A saved number of episodes, or the default if it isn't one you can pick.
@@ -202,6 +207,17 @@ class ShowsStore {
     await db.update(
       _table,
       {'auto_download': count, 'auto_download_order': order.saved},
+      where: 'feed_url = ?',
+      whereArgs: [feedUrl],
+    );
+    _changes.value++;
+  }
+
+  static Future<void> setSkipAds(String feedUrl, bool on) async {
+    final db = await AppDatabase.open();
+    await db.update(
+      _table,
+      {'skip_ads': on ? 1 : 0},
       where: 'feed_url = ?',
       whereArgs: [feedUrl],
     );

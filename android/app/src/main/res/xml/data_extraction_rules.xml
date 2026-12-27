@@ -3,18 +3,22 @@
      the episodes: they would go past its 25 MB limit, and then nothing is
      backed up at all. Debug builds also keep their code there, and don't start
      if only part of it comes back. The downloader's own database is about
-     downloads that run right now. -->
+     downloads that run right now. sharedpref holds the encrypted
+     Groq key, which can't be read on another phone, and more of the
+     downloader's own notes. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_flutter/" />
         <exclude domain="database" path="com.bbflight.background_downloader.db" />
         <exclude domain="database" path="com.bbflight.background_downloader.db-wal" />
         <exclude domain="database" path="com.bbflight.background_downloader.db-shm" />
+        <exclude domain="sharedpref" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_flutter/" />
         <exclude domain="database" path="com.bbflight.background_downloader.db" />
         <exclude domain="database" path="com.bbflight.background_downloader.db-wal" />
         <exclude domain="database" path="com.bbflight.background_downloader.db-shm" />
+        <exclude domain="sharedpref" path="." />
     </device-transfer>
 </data-extraction-rules>

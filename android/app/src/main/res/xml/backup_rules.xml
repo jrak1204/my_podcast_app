@@ -5,4 +5,5 @@
         <exclude domain="database" path="com.bbflight.background_downloader.db" />
         <exclude domain="database" path="com.bbflight.background_downloader.db-wal" />
         <exclude domain="database" path="com.bbflight.background_downloader.db-shm" />
+        <exclude domain="sharedpref" path="." />
 </full-backup-content>

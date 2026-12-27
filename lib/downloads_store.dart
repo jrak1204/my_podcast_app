@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'ad_checks_store.dart';
 import 'app_database.dart';
 
 /// Where a download is in its life. Stored as its name ('downloading', ...).
@@ -114,10 +115,12 @@ class DownloadsStore {
   static Future<Database> _open() => AppDatabase.open();
 
   /// Insert a record, or replace the existing one with the same episode ID.
+  /// The ads found in the old file go: the new one can have others.
   static Future<void> save(DownloadRecord record) async {
     final db = await _open();
     await db.insert(_table, record.toRow(),
         conflictAlgorithm: ConflictAlgorithm.replace);
+    await AdChecksStore.delete(db, record.episodeId);
   }
 
   static Future<DownloadRecord?> find(String episodeId) async {
@@ -184,5 +187,6 @@ class DownloadsStore {
   static Future<void> delete(String episodeId) async {
     final db = await _open();
     await db.delete(_table, where: 'episode_id = ?', whereArgs: [episodeId]);
+    await AdChecksStore.delete(db, episodeId);
   }
 }

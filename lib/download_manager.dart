@@ -37,6 +37,11 @@ class DownloadManager extends ChangeNotifier {
   /// it at the bottom of whatever screen is open. Set in main().
   void Function(String message)? onFailure;
 
+  /// Called when a download has finished, and when a download's file is gone
+  /// or about to be replaced. Set in main().
+  void Function(String episodeId)? onDownloaded;
+  void Function(String episodeId)? onFileGone;
+
   /// Call once in main(), before runApp.
   Future<void> init() async {
     // The listener must be registered before start(), so updates that
@@ -138,6 +143,7 @@ class DownloadManager extends ChangeNotifier {
       description: descriptionOf(episode),
     );
     await DownloadsStore.save(record);
+    onFileGone?.call(episodeId);
     _records[episodeId] = record;
     _progress[episodeId] = 0;
     notifyListeners();
@@ -256,6 +262,7 @@ class DownloadManager extends ChangeNotifier {
     // Row first: if a download finishes right now, _onStatus finds no row and
     // deletes the file itself.
     await DownloadsStore.delete(episodeId);
+    onFileGone?.call(episodeId);
     if (record != null) {
       try {
         final file = await _fileFor(record);
@@ -377,6 +384,9 @@ class DownloadManager extends ChangeNotifier {
       _records.remove(episodeId);
     } else {
       _records[episodeId] = fresh;
+      if (fresh.status == DownloadStatus.downloaded) {
+        onDownloaded?.call(episodeId);
+      }
     }
     notifyListeners();
   }
