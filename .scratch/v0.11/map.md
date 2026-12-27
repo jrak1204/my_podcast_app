@@ -24,15 +24,16 @@ A spec for version 0.11 of the podcast app: a named, properly signed release tha
 
 ## Decisions so far
 
-_None yet: waiting for John._
+- [The name](issues/01-the-name.md): Serious Podcasts.
+- [The app ID](issues/02-the-app-id.md): `io.github.jrak1204.serious_podcasts`.
+- [The icon](issues/03-the-icon.md): a sound wave in the shape of a play triangle, white on orange.
+- [Getting it on the phone](issues/04-getting-it-on-the-phone.md): John shares the APK to the phone with LocalShare; the build makes the file.
+- [Backup](issues/05-backup.md): on, without the episodes.
+- Written up in [spec.md](spec.md).
 
 ## Not yet specified
 
-- [The name](issues/01-the-name.md)
-- [The app ID](issues/02-the-app-id.md)
-- [The icon](issues/03-the-icon.md)
-- [Getting it on the phone](issues/04-getting-it-on-the-phone.md)
-- [Backup](issues/05-backup.md)
+_Nothing left: the way is clear._
 
 ## Out of scope (later versions)
 
