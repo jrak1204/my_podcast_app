@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
 
+import 'ad_checker.dart';
 import 'auto_download.dart';
 import 'download_manager.dart';
 import 'downloads_store.dart';
@@ -284,6 +285,10 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
               episodeId,
               onTap: () => Navigator.of(context).pop(_MenuChoice.ignore),
             ),
+            if (canCheckAgain(episodeId))
+              checkAgainTile(
+                onTap: () => Navigator.of(context).pop(_MenuChoice.checkAds),
+              ),
           ],
         ),
       ),
@@ -296,6 +301,8 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
         await _addToQueue(episode, QueuePlace.last);
       case _MenuChoice.details:
         _openDetails(episode);
+      case _MenuChoice.checkAds:
+        await AdChecker.instance.retry(episodeId);
       case _MenuChoice.ignore:
         await toggleIgnore(
           context,
@@ -591,6 +598,7 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
     // Rebuilds the list whenever a download starts, moves or finishes.
     return ListenableBuilder(
       listenable: Listenable.merge([
+        AdChecker.instance,
         DownloadManager.instance,
         PlayerService.instance,
         IgnoredEpisodes.instance,
@@ -624,4 +632,4 @@ class _EpisodesScreenState extends State<EpisodesScreen> {
 }
 
 /// What you can pick from an episode's long-press menu.
-enum _MenuChoice { playNext, addToQueue, details, ignore }
+enum _MenuChoice { playNext, addToQueue, details, ignore, checkAds }

@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'ad_checker.dart';
 import 'auto_download.dart';
 import 'download_manager.dart';
 import 'download_settings.dart';
+import 'groq_key.dart';
 import 'home_screen.dart';
 import 'ignored_episodes.dart';
 import 'playback_settings.dart';
 import 'player_service.dart';
+import 'shows_store.dart';
 import 'up_next.dart';
 
 /// Lets code outside a screen (like the download manager) show a bottom
@@ -51,12 +54,30 @@ Future<void> main() async {
         ),
       );
   DownloadManager.instance.onFailure = showMessage;
+  final checker = AdChecker.instance;
+  DownloadManager.instance.onDownloaded = (_) => unawaited(checker.look());
+  DownloadManager.instance.onFileGone = checker.forget;
+  // Without a sound, and only while you're looking at the app: nothing may
+  // light up the screen at night.
+  PlayerService.instance.onAdSkipped = () {
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      showMessage('Ad skipped');
+    }
+  };
   try {
     await DownloadManager.instance.init();
   } catch (e) {
     debugPrint('Downloads could not start: $e');
   }
+  await GroqKey.instance.load();
+  await checker.init();
+  void look() => unawaited(checker.look());
+  GroqKey.instance.addListener(look);
+  DownloadSettings.instance.addListener(look);
+  ShowsStore.changes.addListener(look);
+  AppLifecycleListener(onResume: look);
   runApp(const PodcastApp());
+  look();
   // After Home is up, so start-up isn't slower.
   unawaited(
     Future<void>.delayed(

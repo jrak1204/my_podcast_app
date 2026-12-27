@@ -3,6 +3,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:podcast_search/podcast_search.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ad_checker.dart';
 import 'download_manager.dart';
 import 'episode_description.dart';
 import 'episode_label.dart';
@@ -128,6 +129,7 @@ class _EpisodeDetailsScreenState extends State<EpisodeDetailsScreen> {
           Text(podcast.title ?? feedUrl, style: text.titleMedium),
           ListenableBuilder(
             listenable: Listenable.merge([
+              AdChecker.instance,
               DownloadManager.instance,
               PlayerService.instance,
               IgnoredEpisodes.instance,

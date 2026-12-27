@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:podcast_search/podcast_search.dart';
 
+import 'ad_checker.dart';
 import 'download_manager.dart';
 import 'download_settings.dart';
 import 'downloads_overview.dart';
@@ -171,6 +172,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       appBar: AppBar(title: const Text('Downloads')),
       body: ListenableBuilder(
         listenable: Listenable.merge([
+          AdChecker.instance,
           DownloadManager.instance,
           PlayerService.instance,
           DownloadSettings.instance,
@@ -306,9 +308,18 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     }
   }
 
-  /// Long-press menu on a download: Ignore, or Stop ignoring.
+  /// Long-press menu on a download: check for ads again if that failed, and
+  /// Ignore, or Stop ignoring.
   Future<void> _showRowActions(DownloadRecord record, String title) async {
-    final chosen = await showModalBottomSheet<bool>(
+    void ignore() => unawaited(
+      toggleIgnore(
+        context,
+        feedUrl: record.feedUrl,
+        episodeId: record.episodeId,
+        title: title,
+      ),
+    );
+    final chosen = await showModalBottomSheet<VoidCallback>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -318,19 +329,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             const Divider(height: 1),
             ignoreMenuTile(
               record.episodeId,
-              onTap: () => Navigator.of(context).pop(true),
+              onTap: () => Navigator.of(context).pop(ignore),
             ),
+            if (canCheckAgain(record.episodeId))
+              checkAgainTile(
+                onTap: () => Navigator.of(context).pop(
+                  () => unawaited(AdChecker.instance.retry(record.episodeId)),
+                ),
+              ),
           ],
         ),
       ),
     );
-    if (chosen != true || !mounted) return;
-    await toggleIgnore(
-      context,
-      feedUrl: record.feedUrl,
-      episodeId: record.episodeId,
-      title: title,
-    );
+    if (mounted) chosen?.call();
   }
 
   int get _limitGb => DownloadSettings.instance.storageLimitGb;
@@ -484,6 +495,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   ?.progressLabel,
               if (IgnoredEpisodes.instance.isIgnored(record.episodeId))
                 'Ignored',
+              ?adNote(record.episodeId),
             ];
             return Dismissible(
               key: ValueKey(record.episodeId),

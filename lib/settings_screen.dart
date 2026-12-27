@@ -9,6 +9,7 @@ import 'option_picker.dart';
 import 'playback_settings.dart';
 import 'show_artwork.dart';
 import 'shows_store.dart';
+import 'skip_ads_settings.dart';
 
 /// Choices you set once, opened by the gear on Home.
 class SettingsScreen extends StatelessWidget {
@@ -69,7 +70,8 @@ class SettingsScreen extends StatelessWidget {
             SwitchListTile(
               title: const Text('Auto-download on mobile data'),
               subtitle: const Text(
-                'When off, episodes the app downloads by itself wait for Wi-Fi',
+                'When off, episodes the app downloads by itself wait for '
+                'Wi-Fi, and so does checking them for ads',
               ),
               value: downloads.mobileData,
               onChanged: (on) => saveSetting(
@@ -116,6 +118,8 @@ class SettingsScreen extends StatelessWidget {
             ),
             const _Heading('Auto-download'),
             const _AutoDownloadList(),
+            const _Heading('Skip ads'),
+            const _SkipAds(),
           ],
         ),
       ),
@@ -154,33 +158,7 @@ class _AutoDownloadList extends StatefulWidget {
   State<_AutoDownloadList> createState() => _AutoDownloadListState();
 }
 
-class _AutoDownloadListState extends State<_AutoDownloadList> {
-  List<Show>? _shows;
-  var _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    ShowsStore.changes.addListener(_load);
-    _load();
-  }
-
-  @override
-  void dispose() {
-    ShowsStore.changes.removeListener(_load);
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final shows = await ShowsStore.all();
-      if (mounted) setState(() => _shows = shows);
-    } catch (e) {
-      debugPrint('Could not read shows: $e');
-      if (mounted) setState(() => _failed = true);
-    }
-  }
-
+class _AutoDownloadListState extends State<_AutoDownloadList> with _YourShows {
   Future<void> _change(Show show) async {
     final messenger = ScaffoldMessenger.of(context);
     final count = await pickOption(
@@ -233,5 +211,48 @@ class _AutoDownloadListState extends State<_AutoDownloadList> {
           ),
       ],
     );
+  }
+}
+
+/// The ad skipping settings, once your shows are read.
+class _SkipAds extends StatefulWidget {
+  const _SkipAds();
+
+  @override
+  State<_SkipAds> createState() => _SkipAdsState();
+}
+
+class _SkipAdsState extends State<_SkipAds> with _YourShows {
+  @override
+  Widget build(BuildContext context) =>
+      SkipAdsSettings(shows: _shows ?? const []);
+}
+
+/// Keeps your shows read while a part of this screen is open.
+mixin _YourShows<T extends StatefulWidget> on State<T> {
+  List<Show>? _shows;
+  var _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ShowsStore.changes.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    ShowsStore.changes.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final shows = await ShowsStore.all();
+      if (mounted) setState(() => _shows = shows);
+    } catch (e) {
+      debugPrint('Could not read shows: $e');
+      if (mounted) setState(() => _failed = true);
+    }
   }
 }
