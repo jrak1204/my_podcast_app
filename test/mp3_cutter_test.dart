@@ -5,16 +5,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:podcast_app/mp3_cutter.dart';
 
 /// One silent MPEG 1 frame at 44.1 kHz. [rate] 9 is 128 kbit/s, 11 is 192.
-Uint8List frame({int rate = 9, String? facts}) {
+/// [volume] is the volume scale of its four parts.
+Uint8List frame({int rate = 9, String? facts, int volume = 0}) {
   const kbit = {9: 128, 11: 192};
   final bytes = Uint8List(144 * kbit[rate]! * 1000 ~/ 44100);
   bytes.setAll(0, [0xFF, 0xFB, rate << 4, 0x44]);
   if (facts != null) bytes.setAll(36, facts.codeUnits);
+  if (volume > 0) {
+    void put(int at, int count, int value) {
+      for (var i = 0; i < count; i++) {
+        if (value >> (count - 1 - i) & 1 == 1) {
+          bytes[4 + ((at + i) >> 3)] |= 0x80 >> ((at + i) & 7);
+        }
+      }
+    }
+
+    for (var part = 0; part < 4; part++) {
+      put(20 + part * 59, 12, 100); // size
+      put(20 + part * 59 + 12, 9, 10); // values
+      put(20 + part * 59 + 21, 8, volume);
+    }
+  }
   return bytes;
 }
 
-List<int> frames(int count, {int rate = 9}) => [
-  for (var i = 0; i < count; i++) ...frame(rate: rate),
+List<int> frames(int count, {int rate = 9, int volume = 0}) => [
+  for (var i = 0; i < count; i++) ...frame(rate: rate, volume: volume),
 ];
 
 /// An ID3 tag with artwork that looks like the start of a frame.
@@ -67,6 +83,23 @@ void main() {
   test('goes on past a tag halfway, as in files made of parts', () async {
     final map = (await read([...frames(500), ...tag(3000), ...frames(500)]))!;
     expect(map.seconds, closeTo(1000 * perFrame, 0.001));
+  });
+
+  test('finds the silences without decoding', () async {
+    final map = (await read([
+      ...frames(100, volume: 170),
+      ...frames(20, volume: 130),
+      ...frames(100, volume: 170),
+      ...frames(3),
+      ...frames(100, volume: 170),
+      ...frames(10),
+    ]))!;
+    expect(map.volumes[50], 170);
+    final silences = map.silences();
+    expect(silences, hasLength(2));
+    expect(silences.first.start, closeTo(100 * perFrame, 0.001));
+    expect(silences.first.end, closeTo(120 * perFrame, 0.001));
+    expect(silences.last.end, closeTo(map.seconds, 0.001));
   });
 
   test('sees a varying bit rate', () async {

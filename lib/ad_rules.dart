@@ -298,10 +298,62 @@ List<AdBreak> breaksOf(Set<int> marked, List<Line> lines) {
     }
     previous = n;
   }
-  Duration time(double seconds) =>
-      Duration(milliseconds: (seconds * 1000).round());
   return [
     for (final (start, end) in found)
-      if (end - start >= 10) AdBreak(time(start), time(end)),
+      if (end - start >= 10) AdBreak(_time(start), _time(end)),
   ];
 }
+
+/// Moves the edges of breaks to the silences around them. An ad's music starts
+/// seconds before its first word, and an inserted ad comes right after a short
+/// silence, so without this the start of a loud ad would still be heard.
+///
+/// This only sharpens breaks that were already found: hosts can pause in
+/// silence too, so a silence says nothing by itself.
+List<AdBreak> sharpen(List<AdBreak> ads, List<Line> lines, List<Gap> silences) {
+  final sharp = <AdBreak>[];
+  for (final ad in ads) {
+    var start = ad.start.inMilliseconds / 1000;
+    var end = ad.end.inMilliseconds / 1000;
+    final before = silences
+        .where((s) => s.end >= start - 10 && s.end <= start + 1)
+        .lastOrNull;
+    if (before != null) {
+      start = before.end;
+    } else if (start < 10 && !lines.any((l) => l.end <= start + 0.01)) {
+      start = 0;
+    }
+    // Never past the start of what is said next.
+    final next = lines
+        .where((l) => l.start >= end - 0.01)
+        .map((l) => l.start)
+        .firstOrNull;
+    final latest = next == null || next + 0.5 > end + 10
+        ? end + 10
+        : next + 0.5;
+    final after = silences
+        .where((s) => s.start >= end - 1 && s.start <= latest)
+        .firstOrNull;
+    if (after != null) end = after.end;
+    if (end > start) sharp.add(AdBreak(_time(start), _time(end)));
+  }
+  return joined(sharp);
+}
+
+/// The breaks in order, with overlapping ones made into one.
+List<AdBreak> joined(List<AdBreak> ads) {
+  final sorted = [...ads]..sort((a, b) => a.start.compareTo(b.start));
+  final result = <AdBreak>[];
+  for (final ad in sorted) {
+    if (result.isNotEmpty && ad.start <= result.last.end) {
+      final last = result.last;
+      result.last = AdBreak(last.start, ad.end > last.end ? ad.end : last.end);
+    } else {
+      result.add(ad);
+    }
+  }
+  return result;
+}
+
+Duration _time(double seconds) =>
+    Duration(milliseconds: (seconds * 1000).round());

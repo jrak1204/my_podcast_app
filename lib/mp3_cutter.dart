@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'ad_rules.dart' show Gap;
+
 /// Part of an MP3 file: which bytes, and the time where they really start.
 class Mp3Slice {
   const Mp3Slice(this.from, this.to, this.startsAt);
@@ -26,6 +28,7 @@ class Mp3Map {
     required this.constantBitRate,
     required this.times,
     required this.offsets,
+    required this.volumes,
   });
 
   /// How long the sound is, and the byte where it stops.
@@ -40,7 +43,33 @@ class Mp3Map {
   final List<double> times;
   final List<int> offsets;
 
+  /// Each frame's volume scale (0 to 255): how loud its sound can be. Written
+  /// in the MP3 itself, so nothing has to be decoded.
+  final Uint8List volumes;
+
+  /// At or below this, a frame can't be heard. Found on real episodes.
+  static const _silent = 135;
+
   int get bytes => end - offsets.first;
+
+  double get _perFrame => seconds / volumes.length;
+
+  /// Stretches of [least] seconds or more without any sound.
+  List<Gap> silences({double least = 0.2}) {
+    final found = <Gap>[];
+    int? from;
+    for (var i = 0; i <= volumes.length; i++) {
+      if (i < volumes.length && volumes[i] <= _silent) {
+        from ??= i;
+      } else if (from != null) {
+        if ((i - from) * _perFrame >= least) {
+          found.add((start: from * _perFrame, end: i * _perFrame));
+        }
+        from = null;
+      }
+    }
+    return found;
+  }
 
   /// The sound from [from] to [to] seconds.
   Mp3Slice slice(double from, double to) {
@@ -80,6 +109,7 @@ class Mp3Map {
 
     final times = <double>[];
     final offsets = <int>[];
+    final volumes = BytesBuilder();
     final perBitRate = <int, int>{};
     var pos = r.skipTags(0);
     final firstLook = pos;
@@ -126,6 +156,7 @@ class Mp3Map {
         times.add(time);
         offsets.add(pos);
       }
+      volumes.addByte(frame.volume(r, pos));
       time += frame.seconds;
       frames++;
       perBitRate[frame.bitRate] = (perBitRate[frame.bitRate] ?? 0) + 1;
@@ -140,13 +171,22 @@ class Mp3Map {
       constantBitRate: (frames - most) * 1000 <= frames,
       times: times,
       offsets: offsets,
+      volumes: volumes.toBytes(),
     );
   }
 }
 
 /// One frame's header.
 class _Frame {
-  const _Frame(this.length, this.seconds, this.bitRate, this._factsAt);
+  const _Frame(
+    this.length,
+    this.seconds,
+    this.bitRate,
+    this._factsAt, {
+    required this.first,
+    required this.mono,
+    required this.checked,
+  });
 
   final int length;
   final double seconds;
@@ -154,6 +194,12 @@ class _Frame {
 
   /// Where "Xing" or "Info" would be in a frame with facts about the file.
   final int _factsAt;
+
+  /// MPEG 1 (and not 2 or 2.5), one channel, and whether there are two extra
+  /// bytes to check the frame with.
+  final bool first;
+  final bool mono;
+  final bool checked;
 
   static const _rates1 = [
     0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0, //
@@ -186,7 +232,35 @@ class _Frame {
       samples / perSecond,
       bitRate,
       4 + (first ? (mono ? 17 : 32) : (mono ? 9 : 17)),
+      first: first,
+      mono: mono,
+      checked: b & 1 == 0,
     );
+  }
+
+  /// The highest volume scale of the frame's parts that hold any sound.
+  int volume(_Reader r, int pos) {
+    final start = pos + 4 + (checked ? 2 : 0);
+    if (start + _factsAt - 4 > r.length) return 0;
+    int bits(int from, int count) {
+      var value = 0;
+      for (var i = from; i < from + count; i++) {
+        value = value << 1 | (r[start + (i >> 3)] >> (7 - (i & 7)) & 1);
+      }
+      return value;
+    }
+
+    final channels = mono ? 1 : 2;
+    var at = first ? 9 + (mono ? 5 : 3) + 4 * channels : 8 + (mono ? 1 : 2);
+    var loudest = 0;
+    for (var i = 0; i < (first ? 2 : 1) * channels; i++) {
+      final size = bits(at, 12);
+      final values = bits(at + 12, 9);
+      final scale = bits(at + 21, 8);
+      if ((size > 40 || values > 0) && scale > loudest) loudest = scale;
+      at += first ? 59 : 63;
+    }
+    return loudest;
   }
 
   bool isInfo(_Reader r, int pos) =>

@@ -83,7 +83,8 @@ class AdFinder {
       }
       marked.addAll(markedLines(answer, lines, part));
     }
-    return breaksOf(marked, lines);
+    final ads = breaksOf(marked, lines);
+    return map == null ? ads : sharpen(ads, lines, map.silences());
   }
 
   Future<List<Word>> _wholeFile(

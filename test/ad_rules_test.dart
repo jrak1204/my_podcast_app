@@ -164,6 +164,58 @@ void main() {
     });
   });
 
+  group('sharper edges', () {
+    AdBreak ad(double a, double b) => AdBreak(
+      Duration(milliseconds: (a * 1000).round()),
+      Duration(milliseconds: (b * 1000).round()),
+    );
+    const lines = [
+      Line(0, 90, 'story'),
+      Line(100, 104, 'missed'),
+      Line(106, 160, 'ad'),
+      Line(168, 200, 'story'),
+    ];
+
+    test('start after the silence before it, end after the one behind it', () {
+      expect(
+        sharpen(
+          [ad(106, 160)],
+          lines,
+          [
+            (start: 40.0, end: 41.0),
+            (start: 98.0, end: 99.0),
+            (start: 166.0, end: 167.0),
+            (start: 180.0, end: 181.0),
+          ],
+        ),
+        [ad(99, 167)],
+      );
+    });
+
+    test('silences further away, or after the next words, do nothing', () {
+      expect(
+        sharpen(
+          [ad(106, 160)],
+          lines,
+          [(start: 94.0, end: 95.9), (start: 169.0, end: 170.0)],
+        ),
+        [ad(106, 160)],
+      );
+    });
+
+    test('an ad that opens the episode starts at zero', () {
+      const opening = [Line(1.5, 60, 'ad'), Line(70, 90, 'story')];
+      expect(sharpen([ad(1.5, 60)], opening, const []), [ad(0, 60)]);
+    });
+
+    test('overlapping breaks become one', () {
+      expect(joined([ad(50, 60), ad(0, 20), ad(10, 15), ad(20, 30)]), [
+        ad(0, 30),
+        ad(50, 60),
+      ]);
+    });
+  });
+
   group('breaks', () {
     AdBreak seconds(int a, int b) =>
         AdBreak(Duration(seconds: a), Duration(seconds: b));
