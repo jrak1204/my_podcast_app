@@ -119,8 +119,10 @@ class PlayerService extends ChangeNotifier {
         onEnded: _onEnded,
       ),
       config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.example.podcast_app.playback',
+        androidNotificationChannelId:
+            'io.github.jrak1204.serious_podcasts.playback',
         androidNotificationChannelName: 'Playback',
+        androidNotificationIcon: 'drawable/ic_notification',
         androidNotificationOngoing: false,
         androidStopForegroundOnPause: true,
       ),

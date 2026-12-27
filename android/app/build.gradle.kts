@@ -1,11 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The signing key lives outside the repo, which is public. scripts/make_key.sh
+// makes it. SERIOUS_KEYS can point to another folder, for trying things out.
+val keyFolder = File(System.getenv("SERIOUS_KEYS") ?: "E:/Dev/keys")
+val keyFile = File(keyFolder, "serious_podcasts.jks")
+val keySettings = Properties().apply {
+    val file = File(keyFolder, "serious_podcasts.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasKey = keyFile.exists() && keySettings.containsKey("password")
+
 android {
-    namespace = "com.example.podcast_app"
+    namespace = "io.github.jrak1204.serious_podcasts"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +27,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.podcast_app"
+        // Never change this: Android would treat the app as a different one, without your data.
+        applicationId = "io.github.jrak1204.serious_podcasts"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -27,13 +39,30 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appName"] = "Serious Podcasts"
+    }
+
+    signingConfigs {
+        if (hasKey) {
+            create("release") {
+                storeFile = keyFile
+                storePassword = keySettings.getProperty("password")
+                keyAlias = "serious_podcasts"
+                keyPassword = keySettings.getProperty("password")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // A separate app, so testing never touches the real one's data.
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appName"] = "Serious Dev"
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key the build is unsigned and can't be installed. Never
+            // the debug key: an app signed with that couldn't be updated later.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }

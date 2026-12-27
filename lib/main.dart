@@ -72,7 +72,7 @@ class PodcastApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Podcast App',
+      title: 'Serious Podcasts',
       scaffoldMessengerKey: messengerKey,
       navigatorKey: navigatorKey,
       theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),

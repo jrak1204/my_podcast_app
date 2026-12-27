@@ -9,7 +9,7 @@
 - The name is "Serious Podcasts": under the icon and in the app switcher.
 - The app ID is `io.github.jrak1204.serious_podcasts`. It must never change once the app is on the phone.
 - Debug builds (`flutter run`, `pod`, tests) are a separate app: ID ending in `.dev`, named "Serious Dev". Testing can't touch the real app's data.
-- The emulator's test data is copied to the new dev app. The old `com.example.podcast_app` stays on the emulator until John says it can go.
+- The emulator's test data is copied to the new dev app. The old `com.example.podcast_app` is removed from the emulator once John agrees and the copy is checked.
 - The version is 0.11.0, build 11. Each release raises the build number, because Android refuses to install an older one over a newer one.
 
 ## Icon
@@ -21,7 +21,7 @@
 ## Backup
 
 - Android's own backup is on, for the Google account on the phone. It holds shows, positions, the queue, ignored episodes and settings.
-- Left out: the episode files and the download helper's own database.
+- Left out: everything in the app's file folder (the episodes) and the download helper's own database.
 - After restoring on another phone, downloads whose file isn't there are forgotten, so they show as not downloaded and auto-download gets the next ones again. This check runs at every start.
 
 ## Signing and the release file
@@ -53,3 +53,7 @@ By John: make the real key, then install on the phone.
 ## Out of scope (later versions)
 
 The Play Store, updating by itself, moving emulator data to the phone, older 32-bit phones, a new colour scheme to match the icon.
+
+## Found while building
+
+- A release build strips images it thinks are unused, including the playback buttons that audio_service looks up by name. Without them the notification and lock screen controls don't work, only in release builds. `res/raw/keep.xml` keeps them. Check playback in a release build after changing the player or its package.

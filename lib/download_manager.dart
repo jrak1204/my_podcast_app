@@ -52,6 +52,7 @@ class DownloadManager extends ChangeNotifier {
       _records[r.episodeId] = r;
     }
     await _settleInterruptedDownloads();
+    await _forgetMissingFiles();
     notifyListeners();
   }
 
@@ -77,6 +78,21 @@ class DownloadManager extends ChangeNotifier {
           : DownloadStatus.failed;
       await DownloadsStore.setStatus(r.episodeId, status);
       _records[r.episodeId] = (await DownloadsStore.find(r.episodeId))!;
+    }
+  }
+
+  /// Android's backup brings back the list of downloads but not the files. On
+  /// a new phone, downloads without their file are forgotten, so they show as
+  /// not downloaded and auto-download can get them again.
+  Future<void> _forgetMissingFiles() async {
+    final downloaded = _records.values
+        .where((r) => r.status == DownloadStatus.downloaded)
+        .toList();
+    for (final r in downloaded) {
+      if (await (await _fileFor(r)).exists()) continue;
+      debugPrint('Forgetting a download without its file: ${r.episodeTitle}');
+      await DownloadsStore.delete(r.episodeId);
+      _records.remove(r.episodeId);
     }
   }
 

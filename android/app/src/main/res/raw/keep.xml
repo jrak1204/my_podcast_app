@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icons that are only looked up by name, from Dart. A release build would
+     remove them as unused, and then the playback notification and the lock
+     screen controls don't work. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notification,@drawable/audio_service_*" />

@@ -1,17 +1,7 @@
-# podcast_app
+# Serious Podcasts
 
-A new Flutter project.
+A personal podcast app for Android, built with Flutter.
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Start it on the emulator: `scripts/dev.sh`
+- Plans and specs for each version: `.scratch/`
+- Make the APK for the phone: `scripts/release.sh` (needs the signing key from `scripts/make_key.sh`)
