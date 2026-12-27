@@ -33,4 +33,4 @@ APK="build/release/SeriousPodcasts-$VERSION.apk"
 cp build/app/outputs/flutter-apk/app-release.apk "$APK"
 
 echo
-echo "Ready to share to your phone: $PROJECT_DIR/$APK"
+echo "Ready to share to your phone: $(cygpath -w "$PROJECT_DIR/$APK")"
