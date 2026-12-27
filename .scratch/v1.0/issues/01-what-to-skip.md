@@ -15,3 +15,5 @@ Which parts of an episode does the app skip?
 ## Answer
 
 Option 1 (John, 2026-12-27).
+
+Added later that day: loud clips a show inserts for itself are skipped too, such as the "Subscribe now" clip that opens Nothing Much Happens. Calm promos the host reads still play.

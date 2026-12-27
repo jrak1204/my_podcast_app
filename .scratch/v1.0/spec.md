@@ -2,7 +2,7 @@
 
 ## Goal
 
-Outside ads in downloaded episodes are skipped, for the shows where John switches it on. It costs nothing extra. Builds on 0.11; without a Groq key the app works as before.
+Outside ads in downloaded episodes are skipped, and so are loud clips a show inserts for itself, for the shows where John switches it on. It costs nothing extra. Builds on 0.11; without a Groq key the app works as before.
 
 ## Settings
 
@@ -23,6 +23,10 @@ For each downloaded episode of a switched-on show that isn't played yet, one at 
 2. **Missing stretches.** Where no words were heard for over 8 seconds, that stretch is sent again as a short clip. At most 15 per episode.
 3. **Ads.** The text goes to the model in numbered lines, in overlapping parts. The model gives the first and last line of each ad and quotes their words, which are used to check the line numbers.
 4. **Tidying.** Gaps under 30 seconds between ads count as part of the break. Anything under 10 seconds is dropped.
+5. **Sharper edges.** An inserted ad follows a short silence, and its music starts before its first word. So a break found in step 4 starts at the end of the last silence (0.2 seconds or more) within the 10 seconds before it, and ends at the end of the first silence behind it, but never past the start of the next words. Without such a silence the edge stays. This only sharpens breaks already found: hosts pause in silence too, so a silence never makes a break by itself.
+6. **Loud clips of the show itself** (John, 2026-12-27), such as "Get more Nothing Much Happens… Subscribe now". A clip is skipped when it's all of these: 5 to 60 seconds long, alone between silences of over 0.6 seconds, selling the show's own subscription (words such as "subscribe", "ad-free", "bonus episodes"), and louder than the middle one of the show's other stretches. Calm promos the host reads, theme music and the story stay in.
+
+How loud a stretch is comes from the volume scale that every MP3 frame holds, so nothing is decoded and no package is needed. It's a rough measure of loudness.
 
 Other files (M4A and so on) are sent whole, without step 2, if they're under 23 MB. Otherwise, and for MP3s with a varying bit rate, the episode says it can't be checked.
 
@@ -38,7 +42,8 @@ Model names and limits are in one file, since Groq retires models.
 
 ## Playing
 
-- When playback reaches an ad, it jumps to the end of it and shows "Ad skipped" at the bottom of the screen.
+- When playback reaches an ad, it jumps to the end of it and shows "Ad skipped" at the bottom of the screen, without a sound. With the app closed or the screen off nothing is shown, so the screen never lights up.
+- An episode that opens with an ad starts behind it, also when it follows another episode by itself: the first moment of the ad isn't heard.
 - If results arrive while playing, skipping starts from then.
 - Seeking or rewinding into an ad plays that ad, and it isn't skipped again until the episode is loaded again.
 - An ad at the very end finishes the episode, so the next one follows as usual.
@@ -71,10 +76,10 @@ On the emulator:
 2. Without a key, the switches explain what's needed.
 3. John enters the key; Test key says it works. The key isn't in the logs or the database.
 4. A real This Is Love episode is checked after downloading, and shows its ad breaks.
-5. Playing skips an ad, also with the screen off. Rewinding into it plays it.
+5. Playing skips an ad, also with the screen off and when the next episode opens with one. Rewinding into it plays it.
 6. Closing the app during a check: it carries on when the app opens.
 7. Deleting the download deletes its results.
 
 ## Out of scope (later versions)
 
-Skipping the show's own promos, streamed episodes, shows that aren't in English, correcting an ad by hand, checking while the app is closed.
+Skipping calm promos the show reads for itself, streamed episodes, shows that aren't in English, correcting an ad by hand, checking while the app is closed.
