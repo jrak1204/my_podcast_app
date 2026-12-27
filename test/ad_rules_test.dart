@@ -216,6 +216,38 @@ void main() {
     });
   });
 
+  group('loud clips of the show itself', () {
+    // A clip of 10 seconds, then the host in stretches of 9 seconds.
+    final silences = [
+      for (var i = 1; i < 12; i++) (start: i * 10.0, end: i * 10.0 + 1),
+    ];
+    final clip = say('Get bonus episodes. Subscribe now.', 2);
+    double loud(double from, double to) => from == 0 ? 160 : 155;
+    List<AdBreak> find(
+      List<Word> words, {
+      double Function(double, double)? level,
+      List<Gap>? quiet,
+    }) => loudClips(words, quiet ?? silences, 120, level ?? loud);
+
+    test('are found, up to the end of the silence', () {
+      expect(find(clip), [const AdBreak(Duration.zero, Duration(seconds: 11))]);
+    });
+
+    test('calm ones the host reads stay in', () {
+      expect(find(clip, level: (_, _) => 155), isEmpty);
+      expect(find(say('Please subscribe to the show.', 32)), isEmpty);
+    });
+
+    test('loud music and loud story stay in', () {
+      expect(find(const []), isEmpty);
+      expect(find(say('Welcome to the show', 2)), isEmpty);
+    });
+
+    test('nothing is guessed when the sound has no silences', () {
+      expect(find(clip, quiet: const []), isEmpty);
+    });
+  });
+
   group('breaks', () {
     AdBreak seconds(int a, int b) =>
         AdBreak(Duration(seconds: a), Duration(seconds: b));

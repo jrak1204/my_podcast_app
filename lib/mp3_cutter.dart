@@ -54,6 +54,17 @@ class Mp3Map {
 
   double get _perFrame => seconds / volumes.length;
 
+  /// How loud a stretch is, on the frames' own scale: the average of its
+  /// louder half, so pauses between words don't count.
+  double loudness(double from, double to) {
+    final start = (from / _perFrame).round().clamp(0, volumes.length);
+    final stop = (to / _perFrame).round().clamp(start, volumes.length);
+    final sorted = volumes.sublist(start, stop)..sort();
+    final louder = sorted.sublist(sorted.length ~/ 2);
+    if (louder.isEmpty) return 0;
+    return louder.fold(0, (sum, v) => sum + v) / louder.length;
+  }
+
   /// Stretches of [least] seconds or more without any sound.
   List<Gap> silences({double least = 0.2}) {
     final found = <Gap>[];

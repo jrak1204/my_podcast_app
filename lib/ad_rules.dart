@@ -357,3 +357,60 @@ List<AdBreak> joined(List<AdBreak> ads) {
 
 Duration _time(double seconds) =>
     Duration(milliseconds: (seconds * 1000).round());
+
+/// Words a show uses to sell its own subscription.
+final _selling = RegExp(
+  r'\b(subscribe|ad-free|ad free|without ads|bonus episodes?|membership|'
+  r'become a member|patreon|sign up|join)\b',
+  caseSensitive: false,
+);
+
+/// Loud clips a show inserts for itself, such as a "Subscribe now" opener.
+/// A clip has to be all of these, so theme music, the story and promos the
+/// host reads calmly stay in:
+///  - 5 to 60 seconds, alone between two silences of over 0.6 seconds;
+///  - it sells the show's own subscription;
+///  - louder than the show itself, which is the middle one of the other
+///    stretches.
+///
+/// [silences] are those of 0.6 seconds and more; [loudness] measures from one
+/// time to another.
+List<AdBreak> loudClips(
+  List<Word> words,
+  List<Gap> silences,
+  double seconds,
+  double Function(double from, double to) loudness,
+) {
+  final stretches = <Gap>[];
+  var from = 0.0;
+  for (final silence in [...silences, (start: seconds, end: seconds)]) {
+    if (silence.start - from >= 5) {
+      stretches.add((start: from, end: silence.start));
+    }
+    from = silence.end;
+  }
+  // Too few to tell what is normal for this show.
+  if (stretches.length < 5) return const [];
+  final levels = [for (final s in stretches) loudness(s.start, s.end)];
+  final normal = ([...levels]..sort())[levels.length ~/ 2];
+
+  final clips = <AdBreak>[];
+  for (final (i, stretch) in stretches.indexed) {
+    if (stretch.end - stretch.start > 60 || levels[i] < normal + 1) continue;
+    final text = words
+        .where((w) => w.middle >= stretch.start && w.middle <= stretch.end)
+        .map((w) => w.text)
+        .join(' ');
+    if (!_selling.hasMatch(text)) continue;
+    // On to the end of the silence behind it.
+    final after = silences.where((s) => s.start >= stretch.end).firstOrNull;
+    clips.add(
+      AdBreak(
+        // A clip that opens the episode: from the very start.
+        _time(stretch.start < 3 ? 0 : stretch.start),
+        _time(after?.end ?? stretch.end),
+      ),
+    );
+  }
+  return clips;
+}

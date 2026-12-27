@@ -84,7 +84,11 @@ class AdFinder {
       marked.addAll(markedLines(answer, lines, part));
     }
     final ads = breaksOf(marked, lines);
-    return map == null ? ads : sharpen(ads, lines, map.silences());
+    if (map == null) return ads;
+    return joined([
+      ...sharpen(ads, lines, map.silences()),
+      ...loudClips(words, map.silences(least: 0.6), map.seconds, map.loudness),
+    ]);
   }
 
   Future<List<Word>> _wholeFile(
