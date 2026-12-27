@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:podcast_search/podcast_search.dart';
 
+import 'ad_checker.dart';
+import 'ad_rules.dart';
+import 'ad_skipper.dart';
 import 'audio_handler.dart';
 import 'download_manager.dart';
 import 'network.dart';
@@ -42,8 +45,13 @@ class PlayerService extends ChangeNotifier {
     player.playerStateStream.listen(_onPlayerState);
     // Seeks from anywhere: the seek bar, skip buttons, notification.
     player.positionDiscontinuityStream.listen((d) {
-      if (d.reason == PositionDiscontinuityReason.seek) _savePosition();
+      if (d.reason != PositionDiscontinuityReason.seek) return;
+      if (!_skippingAd && !_replaying) {
+        _skipper.jumpedTo(d.event.updatePosition);
+      }
+      _savePosition();
     });
+    player.positionStream.listen(_skipAdAt);
   }
 
   static final PlayerService instance = PlayerService._();
@@ -58,6 +66,22 @@ class PlayerService extends ChangeNotifier {
   /// Called when the episode that should follow can't be played, with its
   /// title and why. Playback has stopped. Set in main().
   void Function(String title, String reason)? onNextFailed;
+
+  /// Called when an ad was skipped. Set in main().
+  void Function()? onAdSkipped;
+
+  final _skipper = AdSkipper();
+
+  /// Whether the loaded episode plays from its downloaded file. The ads found
+  /// belong to that file; a stream can have others.
+  bool _fromFile = false;
+
+  // Which of our own jumps is going on, as opposed to yours.
+  bool _skippingAd = false;
+  bool _replaying = false;
+
+  /// The ads that are skipped in the loaded episode.
+  List<AdBreak> get ads => _current == null ? const [] : _skipper.ads;
 
   NowPlaying? _current;
 
@@ -117,6 +141,7 @@ class PlayerService extends ChangeNotifier {
         player,
         beforeStop: _beforeStop,
         onEnded: _onEnded,
+        onReplay: _replay,
       ),
       config: const AudioServiceConfig(
         androidNotificationChannelId:
@@ -128,6 +153,7 @@ class PlayerService extends ChangeNotifier {
       ),
     );
     SleepTimer.instance.onTimeUp = () => unawaited(player.pause());
+    AdChecker.instance.addListener(_updateAds);
     PlaybackSettings.instance.addListener(_applySpeed);
     await _applySpeed();
     try {
@@ -136,6 +162,61 @@ class PlayerService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Could not read saved positions: $e');
+    }
+  }
+
+  /// The ads to skip can change while playing: a check finished, or you
+  /// switched skipping on or off for this show.
+  void _updateAds() {
+    final current = _current;
+    final ads = current == null || !_fromFile
+        ? const <AdBreak>[]
+        : AdChecker.instance.adsToSkip(current.feedUrl, current.episodeId);
+    if (listEquals(ads, _skipper.ads)) return;
+    _skipper.ads = ads;
+    notifyListeners();
+  }
+
+  /// Jumps over the ad at [position], if there is one.
+  Future<void> _skipAdAt(Duration position) async {
+    if (_loading ||
+        _skippingAd ||
+        !player.playing ||
+        player.processingState != ProcessingState.ready) {
+      return;
+    }
+    final target = _skipper.skipFrom(
+      position,
+      // The position is looked at five times a second, and at a higher speed
+      // more goes by in between.
+      early: const Duration(milliseconds: 300) * player.speed,
+    );
+    if (target == null) return;
+    final length = player.duration;
+    _skippingAd = true;
+    try {
+      // An ad that ends the episode ends it now, so the next one follows.
+      await player.seek(
+        length != null && target > length - const Duration(seconds: 1)
+            ? length
+            : target,
+      );
+      onAdSkipped?.call();
+    } catch (e) {
+      debugPrint('Could not skip an ad: $e');
+    } finally {
+      _skippingAd = false;
+    }
+  }
+
+  /// Back to the start after the end, past an ad that opens the episode.
+  Future<void> _replay() async {
+    _skipper.restart();
+    _replaying = true;
+    try {
+      await player.seek(_skipper.skipFrom(Duration.zero) ?? Duration.zero);
+    } finally {
+      _replaying = false;
     }
   }
 
@@ -385,8 +466,17 @@ class PlayerService extends ChangeNotifier {
     _loading = true;
     try {
       final localPath = await DownloadManager.instance.localFileFor(id);
-      final start = (await PositionsStore.find(id))?.resumeAt;
+      var start = (await PositionsStore.find(id))?.resumeAt;
       if (request != _request) return false;
+      _fromFile = localPath != null;
+      _skipper
+        ..restart()
+        ..ads = const [];
+      _updateAds();
+      // An ad right where it starts is skipped before there's any sound, also
+      // when this episode follows another one by itself.
+      final afterAd = _skipper.skipFrom(start ?? Duration.zero);
+      if (afterAd != null) start = afterAd;
       Future<Duration?> load() => localPath != null
           ? player.setFilePath(localPath, initialPosition: start)
           : player.setUrl(url, initialPosition: start);
@@ -402,6 +492,7 @@ class PlayerService extends ChangeNotifier {
         length = await load();
       }
       if (request != _request) return false;
+      if (afterAd != null) onAdSkipped?.call();
       // Once loaded we know the length, which the lock-screen seek bar needs.
       if (length != null) {
         mediaItem = mediaItem.copyWith(duration: length);

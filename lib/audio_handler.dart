@@ -10,7 +10,7 @@ import 'playback_settings.dart';
 /// Android what is playing and which buttons to show.
 /// (Think of it as a small adapter class between our player and the OS.)
 class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
-  PodcastAudioHandler(this._player, {this.beforeStop, this.onEnded}) {
+  PodcastAudioHandler(this._player, {this.beforeStop, this.onEnded, this.onReplay}) {
     // Every change in the player is passed on to Android.
     _player.playbackEventStream.listen((_) => _broadcast());
     _player.playingStream.listen((_) => _broadcast());
@@ -27,6 +27,9 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   /// one follows by itself.
   final bool Function()? onEnded;
 
+  /// Goes back to where an episode starts, to play it again.
+  final Future<void> Function()? onReplay;
+
   ProcessingState? _lastProcessing;
   bool _anotherFollows = false;
 
@@ -37,7 +40,7 @@ class PodcastAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> play() async {
     // Play after the end means "play again from the start".
     if (_player.processingState == ProcessingState.completed) {
-      await _player.seek(Duration.zero);
+      await (onReplay?.call() ?? _player.seek(Duration.zero));
     }
     // Not awaited: just_audio's play() only returns when playback stops.
     unawaited(_player.play());

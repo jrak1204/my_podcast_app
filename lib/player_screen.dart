@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'ad_rules.dart';
 import 'episode_details_screen.dart';
 import 'playback_settings.dart';
 import 'player_service.dart';
@@ -99,7 +100,7 @@ class PlayerScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
-                _SeekBar(player: service.player),
+                _SeekBar(player: service.player, ads: service.ads),
                 const SizedBox(height: 16),
                 _Controls(service: service),
                 const SizedBox(height: 8),
@@ -130,9 +131,12 @@ class PlayerScreen extends StatelessWidget {
 /// Seek bar plus "elapsed" on the left and "-remaining" on the right.
 /// While dragging, the bar follows the finger and seeks on release.
 class _SeekBar extends StatefulWidget {
-  const _SeekBar({required this.player});
+  const _SeekBar({required this.player, required this.ads});
 
   final AudioPlayer player;
+
+  /// Marked on the bar: these are skipped.
+  final List<AdBreak> ads;
 
   @override
   State<_SeekBar> createState() => _SeekBarState();
@@ -156,16 +160,32 @@ class _SeekBarState extends State<_SeekBar> {
         final remainingMs = (totalMs - positionMs).clamp(0.0, totalMs);
         return Column(
           children: [
-            Slider(
-              value: positionMs,
-              max: totalMs > 0 ? totalMs : 1,
-              onChanged: totalMs > 0
-                  ? (v) => setState(() => _dragMs = v)
-                  : null,
-              onChangeEnd: (v) async {
-                await widget.player.seek(Duration(milliseconds: v.round()));
-                if (mounted) setState(() => _dragMs = null);
-              },
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackShape: AdTrackShape(
+                  totalMs > 0
+                      ? [
+                          for (final ad in widget.ads)
+                            (
+                              from: ad.start.inMilliseconds / totalMs,
+                              to: ad.end.inMilliseconds / totalMs,
+                            ),
+                        ]
+                      : const [],
+                  Theme.of(context).colorScheme.tertiary,
+                ),
+              ),
+              child: Slider(
+                value: positionMs,
+                max: totalMs > 0 ? totalMs : 1,
+                onChanged: totalMs > 0
+                    ? (v) => setState(() => _dragMs = v)
+                    : null,
+                onChangeEnd: (v) async {
+                  await widget.player.seek(Duration(milliseconds: v.round()));
+                  if (mounted) setState(() => _dragMs = null);
+                },
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -226,10 +246,7 @@ class _Controls extends StatelessWidget {
               return IconButton.filled(
                 iconSize: 48,
                 icon: const Icon(Icons.replay),
-                onPressed: () async {
-                  await player.seek(Duration.zero);
-                  player.play();
-                },
+                onPressed: service.handler.play,
               );
             }
             return IconButton.filled(
@@ -290,4 +307,59 @@ String formatTime(double ms) {
   final m = total.inMinutes.remainder(60);
   final s = total.inSeconds.remainder(60).toString().padLeft(2, '0');
   return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
+}
+
+/// The normal seek bar, with the ads drawn over it in [color]. The stretches
+/// go from 0 (the start of the episode) to 1 (the end).
+class AdTrackShape extends RoundedRectSliderTrackShape {
+  const AdTrackShape(this.stretches, this.color);
+
+  final List<({double from, double to})> stretches;
+  final Color color;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+  }) {
+    super.paint(
+      context,
+      offset,
+      parentBox: parentBox,
+      sliderTheme: sliderTheme,
+      enableAnimation: enableAnimation,
+      textDirection: textDirection,
+      thumbCenter: thumbCenter,
+      secondaryOffset: secondaryOffset,
+      isDiscrete: isDiscrete,
+      isEnabled: isEnabled,
+      additionalActiveTrackHeight: additionalActiveTrackHeight,
+    );
+    final bar = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    for (final (:from, :to) in stretches) {
+      final left = bar.left + bar.width * from.clamp(0, 1);
+      final right = bar.left + bar.width * to.clamp(0, 1);
+      // At least wide enough to see.
+      final width = max(3.0, right - left);
+      context.canvas.drawRect(
+        Rect.fromLTWH(min(left, bar.right - width), bar.top, width, bar.height),
+        Paint()..color = color,
+      );
+    }
+  }
 }
