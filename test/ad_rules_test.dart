@@ -197,9 +197,20 @@ void main() {
         sharpen(
           [ad(106, 160)],
           lines,
-          [(start: 94.0, end: 95.9), (start: 169.0, end: 170.0)],
+          [(start: 79.0, end: 80.9), (start: 169.0, end: 170.0)],
         ),
         [ad(106, 160)],
+      );
+    });
+
+    test('an ad that opens with a scene starts at the scene', () {
+      expect(
+        sharpen(
+          [ad(106, 160)],
+          lines,
+          [(start: 60.0, end: 61.0), (start: 84.0, end: 85.0)],
+        ),
+        [ad(85, 160)],
       );
     });
 

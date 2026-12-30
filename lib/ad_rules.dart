@@ -308,6 +308,9 @@ List<AdBreak> breaksOf(Set<int> marked, List<Line> lines) {
 /// seconds before its first word, and an inserted ad comes right after a short
 /// silence, so without this the start of a loud ad would still be heard.
 ///
+/// It looks back 25 seconds, because some ads open with a little scene that
+/// doesn't sound like an ad yet, such as an alarm clock and "time to wake up".
+///
 /// This only sharpens breaks that were already found: hosts can pause in
 /// silence too, so a silence says nothing by itself.
 List<AdBreak> sharpen(List<AdBreak> ads, List<Line> lines, List<Gap> silences) {
@@ -316,7 +319,7 @@ List<AdBreak> sharpen(List<AdBreak> ads, List<Line> lines, List<Gap> silences) {
     var start = ad.start.inMilliseconds / 1000;
     var end = ad.end.inMilliseconds / 1000;
     final before = silences
-        .where((s) => s.end >= start - 10 && s.end <= start + 1)
+        .where((s) => s.end >= start - 25 && s.end <= start + 1)
         .lastOrNull;
     if (before != null) {
       start = before.end;
